@@ -217,7 +217,7 @@ devguard 用 golangci-lint 自己的規則找出它實際採用的設定檔，�
 | `complexity.cyclomatic` / `cognitive` | `10` / `15` | PMD `CyclomaticComplexity`（`methodReportLevel`，寫入上限 +1：PMD 在複雜度達到該值時就回報；沒設定該 property 時 PMD 用內建的 10 / 15，回報 `settings/pmd-property-missing`，`fix` 補上）/ `CognitiveComplexity`（`reportLevel`，同樣寫入上限 +1） |
 | `test.tool` | `"junit5"` | JUnit 5 |
 | `coverage.lines` | `80` | JaCoCo `LINE` 與 `BRANCH` 皆須達 80%；使用 Lombok 時須設定 `lombok.addLombokGeneratedAnnotation = true` |
-| `deps.lockfile` | `true` | Maven：`maven-enforcer-plugin` 的 `banDynamicVersions` + `dependencyConvergence`；Gradle：`gradle.lockfile` |
+| `deps.lockfile` | `true` | Maven：`maven-enforcer-plugin` 的 `banDynamicVersions` + `dependencyConvergence`；Gradle：`gradle.lockfile`。不想用 Enforcer 時，元件可在 overrides 宣告 `deps.lockfile: {value: false, reason: …}`，回報為偏離；這也會關閉 `banDynamicVersions` 的檢查 |
 | `deps.banned` | `["log4j:log4j", "junit:junit"]` | 直接依賴禁用套件 |
 | `deps.bannedApis` | `["sun.*"]` | PMD `BannedApis` 規則：`a.b.*` 比對該 package 與其底下的 import，類別名稱比對該類別；沒有禁用任何 API 時不要求這條規則。已知限制：萬用字元 import 不會被當成引入其中被禁用的類別（禁用 `java.util.Date` 時，`import java.util.*;` 不會被標出） |
 

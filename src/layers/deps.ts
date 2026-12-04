@@ -276,7 +276,9 @@ async function javaLockfile(s: Scope, emit: Emit): Promise<void> {
   if (missing.length > 0) {
     emit("error", "deps/enforcer-rule-missing", `Maven Enforcer 缺少規則：${missing.join("、")}`, {
       file: pom,
-      fix: "在 pom.xml 的 maven-enforcer-plugin 加上 banDynamicVersions 與 dependencyConvergence（建置檔不會自動修改）",
+      fix:
+        "在 pom.xml 的 maven-enforcer-plugin 加上 banDynamicVersions 與 dependencyConvergence（建置檔不會自動修改）。" +
+        "團隊不想用 Enforcer 時，可在元件的 overrides 宣告 deps.lockfile: {value: false, reason: …}，會回報為偏離；同時也會關閉 banDynamicVersions 的檢查",
     });
   }
 }
