@@ -355,7 +355,7 @@ solution-style 的 `tsconfig.json`（`"files": []`、沒有 `include`、有 `ref
 | `complexity.cyclomatic` / `cognitive` | 10 / 15 | PMD `CyclomaticComplexity`（`methodReportLevel`）/ `CognitiveComplexity`（`reportLevel`）；與宣告的值比對，PMD 在複雜度達到該值時就回報，所以寫入的值是上限 +1（10 → `methodReportLevel` 11、15 → `reportLevel` 16），檢查時先減 1 再比對。規則沒有設定該 property 時 PMD 用內建的 10 / 15（會回報剛好等於上限的方法），回報 `settings/pmd-property-missing`（錯誤），`devguard fix` 補上明確的值 |
 | `test.tool` | JUnit 5 | — |
 | `coverage.lines` | JaCoCo BUNDLE 層級，LINE 與 BRANCH 都要 0.80；排除 Lombok 產生的程式碼 | `jacoco:check`；在 `lombok.config` 設定 `lombok.addLombokGeneratedAnnotation = true` |
-| `deps.lockfile` | Maven：Enforcer 的 `banDynamicVersions`（一條規則同時禁止版本範圍、LATEST / RELEASE 與 SNAPSHOT）加上 `dependencyConvergence`；Gradle：dependency locking 加上 `gradle.lockfile` | — |
+| `deps.lockfile` | Maven：Enforcer 的 `banDynamicVersions`（一條規則同時禁止版本範圍、LATEST / RELEASE 與 SNAPSHOT）加上 `dependencyConvergence`；Gradle：dependency locking 加上 `gradle.lockfile`。不想用 Enforcer 的元件可在 overrides 宣告 `deps.lockfile: {value: false, reason: …}`，依 §4.2 回報為偏離；這也會關閉 `banDynamicVersions` 的檢查 | — |
 
 PMD 複雜度門檻（#195）：標準的 `complexity.cyclomatic`（10）與 `complexity.cognitive`（15）是**允許的最大值**，複雜度等於該值的方法是合格的。PMD 的 `CyclomaticComplexity`（`methodReportLevel`）與 `CognitiveComplexity`（`reportLevel`）則在複雜度**達到** report level 時就回報，所以 devguard 產生的 ruleset 寫入上限 +1：`methodReportLevel` 11、`reportLevel` 16；`check` 讀到 ruleset 的值時先減 1 再與宣告比對（11 / 16 符合；10 / 15 較嚴格，提示；12 / 17 較寬鬆，錯誤）。規則沒有設定這個 property 時，PMD 用內建的 10 / 15，會回報剛好等於上限的方法，`check` 回報 `settings/pmd-property-missing`（錯誤），`devguard fix` 補上 11 / 16（宣告覆寫了上限時是覆寫值 +1）。既有的 ruleset 不會自動遷移：執行 `devguard fix` 會重新產生（devguard 產生的檔案整份重新產生；自己寫的檔案只印出要加入的 `<rule>`，見 §9.2）。
 

@@ -404,6 +404,17 @@ describe("deps layer: Java", () => {
 
     const none = await check({ declaration: decl("java"), files: { "pom.xml": POM("") } });
     expect(none.findings[0]?.message).toContain("banDynamicVersions、dependencyConvergence");
+    expect(none.findings[0]?.fix).toContain("deps.lockfile: {value: false, reason: …}");
+    expect(none.findings[0]?.fix).toContain("偏離");
+  });
+
+  it("reports a deps.lockfile deviation, not enforcer-rule-missing, when the component opts out of Enforcer", async () => {
+    const { findings } = await check({
+      declaration: decl("java", "./", "      deps.lockfile: {value: false, reason: 不使用 Enforcer}\n"),
+      files: { "pom.xml": POM("") },
+    });
+    expect(summary(findings)).toEqual(["deviation:declaration/deviation:./ (Java):.devguard.yaml"]);
+    expect(findings[0]?.message).toContain("必須有 lockfile：true → false｜理由：不使用 Enforcer");
   });
 
   it("reports a missing pom.xml", async () => {
