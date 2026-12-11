@@ -89,7 +89,7 @@
 | `devguard fix [--yes]` | 修正**設定**（§9） |
 | `devguard fix --code [files] [--yes]` | 修正**程式碼**：格式化與可自動修正的 lint |
 | `devguard baseline [--reset] [--yes]` | 記錄既有的程式碼違規（`.devguard-baseline.json`），之後只擋新增的；已有基線檔時只縮減，`--reset` 重新產生（§7.5） |
-| `devguard standard upgrade [目標版本] [--apply]` | 預覽或套用標準升級（§5.5） |
+| `devguard standard upgrade [目標版本] [--apply] [--code]` | 預覽或套用標準升級（§5.5） |
 | `devguard hook git-pre-commit` / `git-pre-push` | 給 git hook 呼叫 |
 | `devguard hook claude-post-edit` / `claude-stop` / `claude-session-start` | 給 Claude Code hook 呼叫，從 stdin 讀取 hook 的 JSON 輸入 |
 
@@ -251,6 +251,16 @@ devguard 不再執行弱點掃描（#64）。原本的設計是四種語言預�
   - 對本專案的影響（哪些覆寫變得多餘、哪些會成為新的偏離或錯誤）
   - 需要調整的工具版本
   - 需要執行的套件管理指令
+
+  加上 `--code`（選用，#235）時，預覽另外多一段「升級後新增的程式碼錯誤」。不加時行為、輸出與結束碼都與沒有這個旗標之前完全相同，也不會執行任何程式碼檢查工具。
+  - 分別以目前與目標標準解析宣告，各跑一次整個專案的程式碼檢查（lint、format、typecheck；不跑測試與覆蓋率），依檔案與 rule 比較違規數；目標多出來的部分依 rule 分組列出：`<rule>｜新增 N 筆（基線涵蓋 X、未涵蓋 Y）`。
+  - 判斷「涵蓋」與 §7.5 的 `check` 相同：某檔案與 rule 在目標標準下的違規總數不超過 `.devguard-baseline.json` 記錄的數量時，新增的那幾筆升級後仍是提示（涵蓋）；超過、或基線沒有這一項時，升級後會失敗（未涵蓋）。格式問題（`*/format`）與 `code/tool-failed` 不是基線記錄的對象（§7.5），不列入。
+  - 沒有基線檔時照樣可用，全部算未涵蓋。基線檔無法使用時同樣全部算未涵蓋，並在該段註明。
+  - 有未涵蓋的錯誤時，在預覽結尾提示「升級後可執行 `devguard baseline --reset`，把這些違規納入基線」。只提示，不自動執行；`--apply` 也不會更新基線（不提供 `--rebaseline`）。
+  - 任何一次檢查有工具沒有成功執行（`code/tool-failed`）或沒有安裝（`environment/tool-missing`）時，那次的結果不能代表專案，因此不做比較，該段只寫「無法比較：…」與原因，不給基線提示，其餘預覽照常。
+  - `--apply --code`：先印出含程式碼錯誤的預覽，再照原有規則套用；程式碼錯誤只供參考，不阻擋套用，也不改變結束碼。
+  - 結束碼不變：沒有新增結束碼，有變更待套用就是 `1`（§11），程式碼錯誤的多寡不影響。
+  - 限制：程式碼檢查工具的規則與門檻（例如複雜度上限、lint 規則集）來自磁碟上的設定檔（`pyproject.toml`、`eslint.config.*` 等），而這些檔案要到 `--apply` 才會改成目標標準的內容。所以預覽反映的是目標標準對 devguard 自己的決定帶來的變化（例如型別檢查工具改用 basedpyright、元件或檔案歸屬的變化）；只靠設定檔門檻變化而新增的錯誤，要在 `--apply` 之後的 `devguard check` 才看得到，預覽中「新的錯誤或偏離」段會先列出設定檔與標準不符的項目。
 
   新標準移除的項目，以及 Java `lint.tool` / `lint.rules` 的 Checkstyle 時期舊值（#197），宣告中的覆寫會列為多餘並在 `--apply` 時刪除；刪除後空了的 `overrides:` 與頂層 `mirrors:` 也一併刪除。
 
@@ -553,7 +563,7 @@ CLI 只為專案用到的語言產生設定。monorepo 只在 repo 根目錄放�
   - 先預覽；互動規則與 exit code 同 `fix`（§9.3、§11）：互動式終端機詢問、`--yes` 直接套用、非互動環境沒有 `--yes` 只預覽並以 1 結束。已是最新時以 0 結束、不寫檔。
   - 宣告無法讀取，或有檢查工具沒有成功執行時，不寫入（以 1 結束），避免用不完整的結果清掉既有的項目。
 - **輸出格式**：見 §11（`json` 的 `baselined`、`sarif` 的 `baselineState`、`claude` 不列基線內的 finding、`vscode` 為 hint）。
-- **其他**：`devguard draft` 不產生基線，結尾提示可以執行 `devguard baseline`。`standard upgrade` 的預覽只執行設定層檢查（§5.5），不跑程式碼檢查，所以沒有程式碼層的新錯誤需要和基線比對。
+- **其他**：`devguard draft` 不產生基線，結尾提示可以執行 `devguard baseline`。`standard upgrade` 預設只執行設定層檢查（§5.5）；加上 `--code` 時另外以目標標準跑程式碼檢查，列出升級後新增的錯誤，並依這份基線區分「升級後仍是提示」與「升級後會失敗」，有後者時提示執行 `devguard baseline --reset`（§5.5，#235）。
 
 ---
 
