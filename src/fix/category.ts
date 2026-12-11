@@ -15,6 +15,7 @@ const GENERATED: readonly RegExp[] = [
   /^\.claude\/rules\//,
   /^\.claude\/skills\/standards-doctor\//,
   /^\.opencode\/commands\/standards-doctor\.md$/,
+  /^\.opencode\/plugins\/devguard\.js$/,
   /^\.githooks\//,
 ];
 
