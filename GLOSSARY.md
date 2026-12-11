@@ -22,7 +22,7 @@ _Avoid_: 專案設定
 專案宣告中比預設標準寬鬆的覆寫。必須附理由，檢查時會被標示。
 
 **防線 (Line of Defense)**
-標準被執行的時機點：第一道 IDE (VS Code)、第二道 Claude Code、第三道 pre-commit hook。各防線觸發同一套底層工具與設定檔，只差在時機。
+標準被執行的時機點：第一道 IDE (VS Code)、第二道 AI 編碼代理（Claude Code；opencode 2.x 為最小版，見 ADR 0002）、第三道 pre-commit hook。各防線觸發同一套底層工具與設定檔，只差在時機。
 
 **檢查 (Check)**
 驗證專案與開發者環境是否正確落實標準，包含三層環境/設定驗證與程式碼檢查：

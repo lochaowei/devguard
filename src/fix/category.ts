@@ -14,6 +14,7 @@ const GENERATED: readonly RegExp[] = [
   /(^|\/)(pmd-ruleset\.xml|pmd\.xml|config\/pmd\/ruleset\.xml|config\/pmd\/pmd\.xml)$/,
   /^\.claude\/rules\//,
   /^\.claude\/skills\/standards-doctor\//,
+  /^\.opencode\/commands\/standards-doctor\.md$/,
   /^\.githooks\//,
 ];
 

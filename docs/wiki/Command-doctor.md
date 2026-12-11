@@ -2,7 +2,7 @@
 
 `check` 的設定與程式碼檢查，再加上**本機環境**的檢查：工具是否已安裝、git hook 是否生效、VS Code 擴充套件、Claude Code、Java 執行環境、標準是否有更新。只回報並附上修正方式，不修改任何東西。
 
-適合在新電腦、clone 完專案、或「hook 好像沒有作用」時執行。VS Code 的 `standards: doctor` task 在開啟資料夾時執行 `doctor --quiet`；Claude Code 的 SessionStart hook 與 `/standards-doctor` skill 也是用它。
+適合在新電腦、clone 完專案、或「hook 好像沒有作用」時執行。VS Code 的 `standards: doctor` task 在開啟資料夾時執行 `doctor --quiet`；Claude Code 的 SessionStart hook 與 `/standards-doctor` skill 也是用它；opencode 的 `/standards-doctor` 指令嵌入 `doctor --format claude --exit-zero` 的結果（opencode 沒有版本與「從未執行過」的環境檢查）。
 
 本頁的範例都以[示範專案](CLI-Reference.md#示範專案)實際執行取得。
 

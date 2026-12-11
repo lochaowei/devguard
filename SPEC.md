@@ -16,7 +16,7 @@
 | 防線 | 時機 | 作用 |
 |---|---|---|
 | 第一道：VS Code | 撰寫時 | 擴充套件即時顯示問題 |
-| 第二道：Claude Code | Claude 編輯檔案時 | 事前告知標準、事中檢查並回饋、提供診斷指令 |
+| 第二道：AI 編碼代理（Claude Code；opencode 2.x 最小版） | 代理編輯檔案時 | 事前告知標準、事中檢查並回饋（僅 Claude Code）、提供診斷指令 |
 | 第三道：git hook | commit 與 push 時 | pre-commit 擋下不合格的變更；pre-push 只在開發者以 `DEVGUARD_PRE_PUSH=full` 開啟時跑完整測試 |
 
 **核心原則**
@@ -29,7 +29,7 @@
 **範圍外**
 - 授權（license）檢查
 - 自寫 VS Code extension
-- Claude Code plugin 與 marketplace
+- Claude Code plugin 與 marketplace；opencode 的外掛與 hook（opencode 只做最小版，見 §7.3 與 [ADR 0002](docs/adr/0002-opencode-as-second-line.md)）
 - CI（第四道防線）。不在範圍內，但 CLI 必須能直接在 CI 執行
 - 標準的治理流程（誰能修改、審核方式、發佈頻率）
 
@@ -479,6 +479,11 @@ CLI 只為專案用到的語言產生設定。monorepo 只在 repo 根目錄放�
 - **環境檢查**
   - Claude Code 版本必須達到 `claude.minVersion`。
   - 專案有 `.claude/` 設定、但沒有 `claude-last-seen` 檔案時提示：「Claude Code 的 hook 可能從未執行過，或尚未信任此資料夾」。
+
+**opencode（最小版）**：只支援 opencode 2.x（`@opencode/cli`），不支援 1.x。專案已有 `opencode.json(c)` 或 `.opencode/` 時，`devguard install` 另外產生以下檔案（`check` / `fix` 只維護已存在的）；不含外掛、`devguard hook opencode-*` 與版本檢查（見 [ADR 0002](docs/adr/0002-opencode-as-second-line.md)）。
+
+- **`instructions` 鍵**（managed）：加入 `.claude/rules/standards-*.md`，指向 Claude Code 已產生的共用規則；opencode 沒有 `paths` 條件載入，每個 session 都會載入全部規則。寫進優先順序最高的既有設定檔（`.opencode/opencode.jsonc`、`.opencode/opencode.json`、`opencode.jsonc`、`opencode.json`，都沒有時新建根目錄的 `opencode.json`）；任何一份已有這一項就不再重複加入。其他鍵與註解不動。
+- **`.opencode/commands/standards-doctor.md`**（generated）：`/standards-doctor`，以 `` !`devguard doctor --format claude --exit-zero` `` 嵌入結果。
 
 來源：[Claude Code 擴充機制研究](.scratch/coding-standards-guard/research/04-claude-code-mechanisms.md)、[Claude Code 防線整合設計](.scratch/coding-standards-guard/issues/13-claude-code-integration.md)
 
