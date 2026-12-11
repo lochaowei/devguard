@@ -698,6 +698,7 @@ devguard 不檢查也不寫入套件從哪裡下載（#64；npm 的部分先於 
 | T1 | `@decimalturn/toml-patch` 在 Bun 編譯後的 exe 中的 round-trip 測試：註解、空行、`[[tool.uv.index]]` | ✅ Bun 1.4.4 exe 中通過：註解、行尾註解、空行與 `[[tool.uv.index]]` 都保留（#17） |
 | T2 | Bun 在 Windows 上尚未修正的子程序 bug（#32011、#40846、#43660），對執行 `.cmd`、stdin 管線、hook 的影響 | ✅ Bun 1.4.4 exe 中 7 項 probe 全部通過，與 Node 相同（#27） |
 | T3 | 在團隊實際使用的 Claude Code 版本上，驗證 `onFailure`、exec form、`stop_hook_active` 的行為 | ✅ Claude Code 2.1.309 與規格一致；另加入 `doctor --exit-zero` 給 skill 使用（#23） |
+| T7 | 在 opencode 2.5.1（Windows，免費模型）驗證外掛：`execute.after` 附加回饋模型是否看得到、`experimental.idle` 加 `synthetic` 能否讓模型修正後再停與次數上限、外掛如何啟動 `devguard`、`.js`／`.ts` 外掛載入 | ✅ 四項都可行（2026-12-11）：3 個免費模型都看得到附加的回饋並能照 idle 的 synthetic 修正；外掛自己計數的 2 次上限有效；中斷後 idle 不觸發；外掛跑在 Bun 1.4.4，PATH 上的 `devguard` 可直接 `spawnSync`，明確 `.cmd` 路徑不開 shell 會 `EINVAL`；`.js` 不 import 即可載入；載入失敗只寫 WARN log。見 [opencode-plugin-prototype.md](docs/research/opencode-plugin-prototype.md)（#230） |
 
 **待實機測試**
 
