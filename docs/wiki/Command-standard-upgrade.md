@@ -9,15 +9,39 @@ CLI 內建了宣告標準的較新 minor / patch 版本時，[`doctor`](Command-
 ## 用法與旗標
 
 ```text
-devguard standard upgrade [目標版本] [--apply] [--cwd <dir>]
+devguard standard upgrade [目標版本] [--apply] [--code] [--cwd <dir>]
 ```
 
 | 參數 / 旗標 | 作用 |
 |---|---|
 | `[目標版本]` | 例如 `team@1.1.0`。省略時使用 CLI 內建、同一個標準的最新版本；宣告 `legacy@1.0.0` 時是 `team@1.1.0` |
 | `--apply` | 實際套用。沒有加就只預覽 |
+| `--code` | 預覽另外列出升級後新增的程式碼錯誤，並與[違規基線](Command-baseline.md)比對（見下方）。不加時行為與輸出完全不變 |
 
-`devguard standard`、`devguard standard foo` 或多給參數，會以 exit `2` 結束：`用法：devguard standard upgrade [目標版本] [--apply]`。
+`devguard standard`、`devguard standard foo` 或多給參數，會以 exit `2` 結束：`用法：devguard standard upgrade [目標版本] [--apply] [--code]`。
+
+---
+
+## `--code`：升級後新增的程式碼錯誤
+
+標準升級常讓程式碼層冒出新錯誤。加上 `--code` 時，預覽會分別以目前與目標標準跑一次整個專案的程式碼檢查（lint、format、typecheck，不跑測試），把目標多出來的違規依 rule 分組：
+
+```text
+升級後新增的程式碼錯誤（--code，不含測試）：
+  basedpyright/reportMissingImports｜新增 3 筆（基線涵蓋 3、未涵蓋 0）
+  basedpyright/reportGeneralTypeIssues｜新增 1 筆（基線涵蓋 0、未涵蓋 1）
+…
+升級後可執行 devguard baseline --reset，把這些違規納入基線。
+```
+
+- **基線涵蓋**：該檔案與 rule 在目標標準下的違規總數沒有超過 `.devguard-baseline.json` 記錄的數量，升級後仍是提示。
+- **未涵蓋**：超過記錄、或基線沒有這一項，升級後會失敗。有未涵蓋的錯誤時，結尾提示 `devguard baseline --reset`；只提示，不會自動執行。
+- 沒有基線檔（或基線檔無法使用）時照樣可用，全部算未涵蓋。
+- 格式問題（`*/format`）不是基線記錄的對象，不列入；用 `devguard fix --code` 修正。
+- 檢查工具沒有成功執行或沒有安裝時不做比較，該段寫「無法比較：…」與原因。
+- `--apply --code` 先印出這份預覽再照常套用；程式碼錯誤不阻擋套用。
+- exit code 不變：有變更待套用就是 `1`，與程式碼錯誤的多寡無關。
+- 限制：工具的規則與門檻來自磁碟上的設定檔，要 `--apply` 之後才會換成目標標準的內容；只因設定檔門檻改變而新增的錯誤，要在 `--apply` 後執行 `devguard check` 才看得到。預覽反映的是目標標準對 devguard 自己的決定帶來的變化（例如改用 basedpyright）。
 
 ---
 

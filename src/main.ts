@@ -35,8 +35,8 @@ export const USAGE = `用法：devguard <指令> [選項]
   hook <名稱>    給 hook 呼叫：git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop
   baseline       記錄既有的程式碼違規（.devguard-baseline.json），之後只擋新增的：已有基線檔時只縮減；--reset 重新產生；先預覽，--yes 直接套用
   draft          沒有 .devguard.yaml 時，依偵測到的元件與工具設定產生宣告草稿（不覆寫既有檔案）
-  standard upgrade [目標版本]
-                 預覽標準升級；--apply 才修改宣告與設定檔，並執行套件管理指令
+  standard upgrade [目標版本] [--code]
+                 預覽標準升級；--apply 才修改宣告與設定檔，並執行套件管理指令；--code 另外預覽升級後新增的程式碼錯誤（與違規基線比對）
 
 選項：
   --staged              check：只檢查 staged 的檔案，與 pre-commit hook 相同（不能與檔案、--full 或 --only 一起使用）
@@ -48,7 +48,7 @@ export const USAGE = `用法：devguard <指令> [選項]
   --quiet               doctor：只輸出有問題的項目（錯誤與偏離），沒有問題時不輸出
   --exit-zero           doctor：有問題時也以 0 結束（給 Claude Code skill 嵌入結果用）
   --cwd <dir>           專案根目錄（預設為目前目錄）
-  --code                fix：修正程式碼而不是設定
+  --code                fix：修正程式碼而不是設定；standard upgrade：預覽升級後新增的程式碼錯誤
   --reset               baseline：重新產生整份基線，可以接受新違規
   --yes                 fix / install / baseline：不詢問，直接套用
   --apply               standard upgrade：實際套用升級
@@ -255,8 +255,14 @@ function hook(run: Run): Promise<number> {
 function standard(run: Run): Promise<number> {
   const [sub, target, ...rest] = run.args;
   if (sub !== "upgrade" || rest.length > 0)
-    throw new UsageError("用法：devguard standard upgrade [目標版本] [--apply]");
-  return runStandardUpgrade({ ...common(run), target, apply: run.flags.apply, write: run.env.stdout });
+    throw new UsageError("用法：devguard standard upgrade [目標版本] [--apply] [--code]");
+  return runStandardUpgrade({
+    ...common(run),
+    target,
+    apply: run.flags.apply,
+    code: run.flags.code,
+    write: run.env.stdout,
+  });
 }
 
 async function draft(run: Run): Promise<number> {

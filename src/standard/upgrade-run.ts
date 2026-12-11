@@ -34,6 +34,7 @@ import { BUNDLED_STANDARDS, findStandard, parseStandardId } from "./registry.ts"
 import { isRetiredValue } from "./retired.ts";
 import { LANGUAGE_LABEL, type ItemDef, type Language, type Standard } from "./types.ts";
 import { diffStandards, upgradeTargets, type ItemChange } from "./upgrade.ts";
+import { previewCodeErrors, type CodePreview } from "./upgrade-code.ts";
 import { repoReaderSync } from "../shared/fs.ts";
 
 export interface UpgradeOptions extends CheckOptions {
@@ -41,6 +42,8 @@ export interface UpgradeOptions extends CheckOptions {
   target?: string;
   /** `--apply`: write the changes and run the commands. Otherwise only preview. */
   apply: boolean;
+  /** `--code`: also preview the code errors the target adds, against the violation baseline (SPEC §5.5). */
+  code?: boolean;
   write: (text: string) => void;
   /** The standard versions this CLI bundles; tests inject their own. */
   bundled?: readonly Standard[];
@@ -82,6 +85,8 @@ export interface UpgradePlan {
   tools: ToolChange[];
   commands: PlannedCommand[];
   changes: ChangePlan;
+  /** Only with `--code`. */
+  codeErrors?: CodePreview;
 }
 
 /** Why there is nothing to plan: `code` 0 when already up to date, 2 when the upgrade cannot be planned. */
@@ -349,6 +354,7 @@ export async function planStandardUpgrade(options: UpgradeOptions): Promise<Upgr
       options.cwd,
       await planChanges(options.cwd, [...declarationEdits, ...configRepairs]),
     ),
+    ...(options.code ? { codeErrors: await previewCodeErrors(check, before.resolution, after.resolution) } : {}),
   };
 }
 
@@ -391,6 +397,24 @@ function toolLine(c: ToolChange): string {
   return `${c.component}｜${c.name} ${c.version} 不在新的版本範圍 ${c.range} 內（${c.file ?? ""}）`;
 }
 
+function codeLines(code: CodePreview): string[] {
+  if (code.kind === "failed") return [`  無法比較：${code.reason}`];
+  const note = code.baselineUnusable ? ["  （違規基線檔無法使用，全部算未涵蓋）"] : [];
+  if (code.rules.length === 0) return ["  無", ...note];
+  return [
+    ...code.rules.map(
+      (r) => `  ${r.rule}｜新增 ${String(r.added)} 筆（基線涵蓋 ${String(r.covered)}、未涵蓋 ${String(r.uncovered)}）`,
+    ),
+    ...note,
+  ];
+}
+
+/** The closing hint when some added errors would fail after the upgrade. */
+function baselineHint(code: CodePreview | undefined): string[] {
+  const failing = code?.kind === "compared" && code.rules.some((r) => r.uncovered > 0);
+  return failing ? ["升級後可執行 devguard baseline --reset，把這些違規納入基線。", ""] : [];
+}
+
 /** The preview of an upgrade plan. */
 export function renderUpgrade(plan: UpgradePlan): string {
   const WHY = {
@@ -410,6 +434,7 @@ export function renderUpgrade(plan: UpgradePlan): string {
     "對本專案的影響：",
     ...section("多餘的覆寫（--apply 會從宣告中刪除）：", redundant, "無"),
     ...section("新的錯誤或偏離：", plan.newFindings.map(findingLine), "無"),
+    ...(plan.codeErrors ? ["升級後新增的程式碼錯誤（--code，不含測試）：", ...codeLines(plan.codeErrors), ""] : []),
     ...section("需要調整的工具版本：", plan.tools.map(toolLine), "無"),
     ...section(
       "需要執行的套件管理指令（--apply 會執行）：",
@@ -418,6 +443,7 @@ export function renderUpgrade(plan: UpgradePlan): string {
     ),
     "要修改的檔案：",
     renderPlan(plan.changes),
+    ...baselineHint(plan.codeErrors),
   ].join("\n");
 }
 
