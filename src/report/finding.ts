@@ -26,6 +26,8 @@ export interface Finding {
    * the value read. Lets `devguard draft` turn existing settings into overrides (SPEC §4.3).
    */
   observed?: { key: string; value: unknown };
+  /** Set when the violation baseline records it: reported as a hint (SPEC §7.5). */
+  baselined?: true;
   /** Whether `devguard fix` can resolve it. When absent, inferred from `fix` (see `isFixable`). */
   fixable?: boolean;
 }

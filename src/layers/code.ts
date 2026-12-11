@@ -1,3 +1,4 @@
+import { applyBaseline } from "../baseline/apply.ts";
 import { CODE_CHECKERS } from "../code/registry.ts";
 import {
   CODE_CATEGORIES,
@@ -164,10 +165,23 @@ export async function checkTargets(targets: readonly PlannedTarget[], ctx: CodeC
   return withoutRepeatedMissingTools(findings);
 }
 
+/**
+ * `checkTargets` with the violation baseline applied (SPEC §7.5). `complete` says the check covered the whole repo and
+ * every category, which is what lets the baseline report violations that are gone.
+ */
+export async function checkBaselined(
+  targets: readonly PlannedTarget[],
+  ctx: CodeCheckContext,
+  complete: boolean,
+): Promise<Finding[]> {
+  return applyBaseline(await checkTargets(targets, ctx), { cwd: ctx.cwd, complete });
+}
+
 /** Lint, format and type checks through each language's CodeChecker (SPEC §7.1). */
 export const codeLayer: CheckLayer = {
   id: "code",
   async run(ctx: LayerContext) {
-    return { findings: await checkTargets(await codeTargets(ctx), codeCheckContext(ctx)) };
+    const complete = ctx.scope.files === undefined && ctx.scope.only === undefined && ctx.resolution !== undefined;
+    return { findings: await checkBaselined(await codeTargets(ctx), codeCheckContext(ctx), complete) };
   },
 };

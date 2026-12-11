@@ -14,6 +14,7 @@
   fix --code [檔案…]  修正程式碼（格式化與可自動修正的 lint），修正後回報剩餘問題
   install        產生各防線的設定並安裝 git pre-commit 與 pre-push hook：先預覽，確認後套用；--yes 直接套用
   hook <名稱>    給 hook 呼叫：git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop
+  baseline       記錄既有的程式碼違規（.devguard-baseline.json），之後只擋新增的：已有基線檔時只縮減；--reset 重新產生；先預覽，--yes 直接套用
   draft          沒有 .devguard.yaml 時，依偵測到的元件與工具設定產生宣告草稿（不覆寫既有檔案）
   standard upgrade [目標版本]
                  預覽標準升級；--apply 才修改宣告與設定檔，並執行套件管理指令
@@ -27,6 +28,7 @@
 | `install` | 宣告確認後，建好三道防線；每位開發者 clone 後也要執行一次 | [Command-install](Command-install.md) |
 | `check` | 日常開發、CI | [Command-check](Command-check.md) |
 | `fix` / `fix --code` | 修正 `check` 回報的設定與程式碼問題 | [Command-fix](Command-fix.md) |
+| `baseline` | 既有專案有大量程式碼違規，想先記下來、只擋新增的 | [Command-baseline](Command-baseline.md) |
 | `doctor` | 新環境、hook 沒作用、想看完整的環境問題 | [Command-doctor](Command-doctor.md) |
 | `hook <名稱>` | 由 git 與 Claude Code 呼叫 | [Command-hook](Command-hook.md) |
 | `standard upgrade` | CLI 內建了新版標準 | [Command-standard-upgrade](Command-standard-upgrade.md) |
@@ -39,7 +41,8 @@
 | `--format <格式>` | `check`、`doctor` | 輸出格式，見下方 |
 | `--strict` | `check`、`doctor` | 偏離也算失敗 |
 | `--verbose` | `check`、`doctor` | 展開提示 |
-| `--yes` | `fix`、`install` | 不詢問，直接套用 |
+| `--yes` | `fix`、`install`、`baseline` | 不詢問，直接套用 |
+| `--reset` | `baseline` | 重新產生整份基線，可以接受新違規 |
 | `--version` | — | 顯示版本 |
 | `-h`、`--help` | — | 顯示用法並以 `0` 結束；沒有給指令時顯示用法並以 `2` 結束 |
 
@@ -54,10 +57,10 @@ exit code 只取決於檢查結果，**不會因為 `--format` 而改變**。以
 | 格式 | 給誰 | 輸出 |
 |---|---|---|
 | `text` | 開發者的終端機（預設） | 依元件分組，組內依「錯誤 → 偏離 → 提示」排序；標示規則、`檔案:行` 與修正方式；提示預設只顯示數量，`--verbose` 才展開 |
-| `json` | CI、自動化腳本 | `{ standard, components, findings }`；每個 finding 有 `level`、`layer`、`rule`、`message`、`component`、`file`、`line`、`column`、`fix`、`fixable` |
-| `sarif` | GitHub Code Scanning 等平台 | SARIF 2.1.0，**只包含 `layer` 為 `code` 的問題** |
-| `vscode` | VS Code problem matcher | 每個問題一行：`檔案:行:欄: 等級: 訊息 [規則]` |
-| `claude` | Claude Code 的 hook 與 skill | 精簡列表，最多 20 項（其餘顯示「…還有 N 項」），總長度少於 4,000 字元 |
+| `json` | CI、自動化腳本 | `{ standard, components, findings }`；每個 finding 有 `level`、`layer`、`rule`、`message`、`component`、`file`、`line`、`column`、`fix`、`fixable`；[違規基線](Command-baseline.md)內的 finding 另有 `baselined: true` |
+| `sarif` | GitHub Code Scanning 等平台 | SARIF 2.1.0，**只包含 `layer` 為 `code` 的問題**；有違規基線時，每筆 result 帶 `baselineState`：基線內的是 `unchanged`，其餘是 `new` |
+| `vscode` | VS Code problem matcher | 每個問題一行：`檔案:行:欄: 等級: 訊息 [規則]`；基線內的 finding 等級是 hint（`info`） |
+| `claude` | Claude Code 的 hook 與 skill | 精簡列表，最多 20 項（其餘顯示「…還有 N 項」），總長度少於 4,000 字元；違規基線內的 finding 不列出 |
 
 ```text
 $ devguard check src/first.ts

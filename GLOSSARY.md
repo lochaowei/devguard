@@ -10,6 +10,11 @@ CLI 內建的最新 `team` 版本（`defaultStandard()`，目前是 `team@1.4.0`
 **基線標準 (Baseline Standard)**
 給既有（brownfield）專案先納管用的內建標準 `legacy@1.0.0`：以 `team@1.1.0` 為基礎，放寬覆蓋率、strict 型別檢查、複雜度、禁用套件與 Java 最低版本。只在專案宣告它時套用，之後以 `devguard standard upgrade` 升級到 `team@1.1.0` 或更新的 `team`（目前最新是 `team@1.4.0`）。
 _Avoid_: legacy 標準、寬鬆版
+和**違規基線**不同：基線標準放寬標準本身；違規基線不改標準，只記錄既有的違規。兩者可以同時使用。
+
+**違規基線 (Violation Baseline)**
+`devguard baseline` 在 repo 根目錄寫下的快照檔 `.devguard-baseline.json`，記錄每個檔案、每條 rule 目前有幾筆程式碼違規。檢查時，數量不超過記錄的違規降為提示，只擋新增的；修掉的違規可以從快照縮減，數量只能減少。不改變標準，也不是偏離。格式類違規、工具執行失敗不能放進去。
+_Avoid_: 基線（單獨使用時容易和基線標準混淆）、suppressions
 
 **專案宣告 (Project Declaration)**
 專案中宣告「本專案採用哪些語言的標準、繼承預設並覆寫哪些項目」的檔案（`.devguard.yaml`）。專案的標準 = 預設標準 + 專案宣告中的覆寫。
