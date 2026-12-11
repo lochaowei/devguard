@@ -84,7 +84,7 @@
 |---|---|
 | `devguard install` | 在專案中產生各防線的設定（`.vscode/`、`.claude/`、git hook、工具設定檔），並安裝 pre-commit 與 pre-push hook |
 | `devguard check [檔案…] [--staged] [--full] [--only <類別>] [--format text\|json\|sarif\|vscode\|claude] [--strict] [--verbose]` | 執行設定、一致性與程式碼檢查，不含環境檢查。指定檔案時只對這些檔案跑程式碼檢查。供 CI 與 git hook 使用。`--staged` 只檢查 staged 的檔案，內容與 pre-commit hook 相同 |
-| `devguard doctor [--quiet] [--exit-zero] [--format …]` | `check` 加上環境檢查（擴充套件、hook 是否安裝、Claude Code、執行 Java 工具的 JDK、標準是否有更新）。`--exit-zero`：有問題時也以 0 結束，給 `/standards-doctor` skill 嵌入結果用（§7.3） |
+| `devguard doctor [--quiet] [--exit-zero] [--format …]` | `check` 加上環境檢查（擴充套件、hook 是否安裝、Claude Code、opencode 指令是否存在、執行 Java 工具的 JDK、標準是否有更新）。`--exit-zero`：有問題時也以 0 結束，給 `/standards-doctor` skill 嵌入結果用（§7.3） |
 | `devguard draft` | 專案尚無 `.devguard.yaml` 時，依偵測到的元件與既有工具設定產生宣告草稿（§4.3），不覆寫既有檔案 |
 | `devguard fix [--yes]` | 修正**設定**（§9） |
 | `devguard fix --code [files] [--yes]` | 修正**程式碼**：格式化與可自動修正的 lint |
@@ -484,6 +484,7 @@ CLI 只為專案用到的語言產生設定。monorepo 只在 repo 根目錄放�
 
 - **`instructions` 鍵**（managed）：加入 `.claude/rules/standards-*.md`，指向 Claude Code 已產生的共用規則；opencode 沒有 `paths` 條件載入，每個 session 都會載入全部規則。寫進優先順序最高的既有設定檔（`.opencode/opencode.jsonc`、`.opencode/opencode.json`、`opencode.jsonc`、`opencode.json`，都沒有時新建根目錄的 `opencode.json`）；任何一份已有這一項就不再重複加入。其他鍵與註解不動。
 - **`.opencode/commands/standards-doctor.md`**（generated）：`/standards-doctor`，以 `` !`devguard doctor --format claude --exit-zero` `` 嵌入結果。
+- **環境檢查**（`doctor`）：專案有 `opencode.json(c)` 或 `.opencode/` 時，用 `--version` 找 `opencode`（npm `@opencode/cli`；Windows 同時試 `opencode.cmd`）或 `opencode-cli`（opencode 桌面版附帶），都找不到只給一筆**提示**（不影響 exit code），說明安裝方式。不檢查版本，沒有 `opencode.minVersion`。
 
 來源：[Claude Code 擴充機制研究](.scratch/coding-standards-guard/research/04-claude-code-mechanisms.md)、[Claude Code 防線整合設計](.scratch/coding-standards-guard/issues/13-claude-code-integration.md)
 

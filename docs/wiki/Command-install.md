@@ -120,7 +120,7 @@ hooks 目錄中已經有不是 devguard 產生的 hook 時（例如 husky v4 寫
 
 ### 產生的 opencode 設定（最小版）
 
-只支援 opencode 2.x（`@opencode/cli`），而且只在專案已有 `opencode.json(c)`、`.opencode/opencode.json(c)` 或 `.opencode/` 目錄時才產生。沒有這些時不產生任何 opencode 檔案。不含外掛、`devguard hook opencode-*` 與版本檢查，見 [ADR 0002](../../docs/adr/0002-opencode-as-second-line.md)。
+只支援 opencode 2.x（`@opencode/cli`），而且只在專案已有 `opencode.json(c)`、`.opencode/opencode.json(c)` 或 `.opencode/` 目錄時才產生。沒有這些時不產生任何 opencode 檔案。本機找不到 `opencode` 或 `opencode-cli` 指令時，[`doctor`](Command-doctor.md) 只給提示。不含外掛、`devguard hook opencode-*` 與版本檢查，見 [ADR 0002](../../docs/adr/0002-opencode-as-second-line.md)。
 
 | 檔案 | 內容 |
 |---|---|

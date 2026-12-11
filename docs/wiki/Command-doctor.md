@@ -2,7 +2,9 @@
 
 `check` 的設定與程式碼檢查，再加上**本機環境**的檢查：工具是否已安裝、git hook 是否生效、VS Code 擴充套件、Claude Code、Java 執行環境、標準是否有更新。只回報並附上修正方式，不修改任何東西。
 
-適合在新電腦、clone 完專案、或「hook 好像沒有作用」時執行。VS Code 的 `standards: doctor` task 在開啟資料夾時執行 `doctor --quiet`；Claude Code 的 SessionStart hook 與 `/standards-doctor` skill 也是用它；opencode 的 `/standards-doctor` 指令嵌入 `doctor --format claude --exit-zero` 的結果（opencode 沒有版本與「從未執行過」的環境檢查）。
+適合在新電腦、clone 完專案、或「hook 好像沒有作用」時執行。VS Code 的 `standards: doctor` task 在開啟資料夾時執行 `doctor --quiet`；Claude Code 的 SessionStart hook 與 `/standards-doctor` skill 也是用它；opencode 的 `/standards-doctor` 指令嵌入 `doctor --format claude --exit-zero` 的結果。
+
+專案有 `opencode.json(c)` 或 `.opencode/` 時，`doctor` 也會確認本機找得到 `opencode`（npm `@opencode/cli`，Windows 同時試 `opencode.cmd`）或 `opencode-cli`（opencode 桌面版附帶的 CLI）：以 `--version` 偵測，兩者都找不到只給一筆**提示**（`environment/opencode-missing`），不影響 exit code，並說明安裝方式（`npm install -g @opencode/cli` 或安裝桌面版）。不檢查版本，也沒有「從未執行過」的檢查。
 
 本頁的範例都以[示範專案](CLI-Reference.md#示範專案)實際執行取得。
 
@@ -131,6 +133,7 @@ pre-push hook 預設不跑任何檢查（見 [`hook git-pre-push`](Command-hook.
 | `environment/vscode-extension-missing`，但擴充套件明明有裝 | 檢查只看預設 profile，而且被停用的擴充套件也算已安裝。擴充套件若裝在其他 profile，請裝到預設 profile；也確認 `code` 指令指向你使用的那個 VS Code |
 | 不用 VS Code（IntelliJ IDEA、Cursor、Neovim 等），`doctor` 列出 `vscode-cli-missing` 或 `vscode-extension-missing` | 這些都是提示，不影響 exit code，可以忽略。`--quiet` 不會顯示 |
 | `environment/claude-never-ran` | 在專案資料夾啟動 Claude Code，並接受「信任此資料夾」的詢問 |
+| `environment/opencode-missing`（提示） | 專案有 opencode 設定，但找不到 `opencode` 與 `opencode-cli`。安裝 `npm install -g @opencode/cli` 或 opencode 桌面版；已安裝卻找不到時，確認它的目錄在 PATH 上 |
 
 ---
 
