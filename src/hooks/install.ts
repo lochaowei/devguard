@@ -1,6 +1,8 @@
 import { isAbsolute, relative } from "node:path";
 import { FIX_LAYERS, type CheckOptions } from "../check.ts";
 import { CLAUDE_CODE_LAYER_ID, createClaudeCodeLayer } from "../layers/claude-code.ts";
+import { createOpencodeLayer, OPENCODE_LAYER_ID } from "../layers/opencode.ts";
+import type { CheckLayer } from "../layers/types.ts";
 import { normalizePath } from "../declaration/path.ts";
 import { previewThenApply, type Interaction } from "../fix/interaction.ts";
 import {
@@ -134,9 +136,15 @@ export async function runInstall(options: InstallOptions): Promise<0 | 1> {
   const hooks = await planInstallHooks(options.cwd, hookOptions);
   // install creates the Claude Code setup; fix only keeps an existing one current (SPEC §7.3).
   const claude = createClaudeCodeLayer({ create: true, command: options.hookCommand });
+  // Likewise for opencode, where the project already configures it.
+  const opencode = createOpencodeLayer({ create: true });
+  const creating: Readonly<Record<string, CheckLayer>> = {
+    [CLAUDE_CODE_LAYER_ID]: claude,
+    [OPENCODE_LAYER_ID]: opencode,
+  };
   const config = await planConfigFix(
     options,
-    FIX_LAYERS.map((l) => (l.id === CLAUDE_CODE_LAYER_ID ? claude : l)),
+    FIX_LAYERS.map((l) => creating[l.id] ?? l),
   );
   const typeCheckers = config.resolution ? await otherTypeCheckers(options.cwd, config.resolution) : [];
   const plan = await withoutBlockedWrites(

@@ -37,6 +37,7 @@ describe("fix layers (SPEC §9)", () => {
       "settings-typescript",
       "gitattributes",
       "claude-code",
+      "opencode",
       "vscode",
     ]);
     expect(FIX_LAYERS).toContain(vscodeFixLayer);
@@ -63,6 +64,7 @@ describe("runCheck", () => {
       "working-tree-crlf",
       "credentials",
       "claude-code",
+      "opencode",
       "vscode",
       "code",
       "tests",

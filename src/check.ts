@@ -1,5 +1,6 @@
 import type { Resolution } from "./declaration/resolve.ts";
 import { claudeCodeLayer } from "./layers/claude-code.ts";
+import { opencodeLayer } from "./layers/opencode.ts";
 import { codeLayer } from "./layers/code.ts";
 import { credentialsLayer } from "./layers/credentials.ts";
 import { declarationLayer } from "./layers/declaration.ts";
@@ -42,6 +43,7 @@ export const CHECK_LAYERS: readonly CheckLayer[] = [
   workingTreeCrlfLayer,
   credentialsLayer,
   claudeCodeLayer,
+  opencodeLayer,
   vscodeLayer,
   // Layers above check the setup; code checks run last.
   codeLayer,

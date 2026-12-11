@@ -409,6 +409,7 @@ components:
       lint.tool: biome
 ```
 
+- 專案已使用 opencode 2.x（有 `opencode.json(c)` 或 `.opencode/`）時，`devguard install` 另外在 `instructions` 加入 `.claude/rules/standards-*.md` 並產生 `.opencode/commands/standards-doctor.md`（`/standards-doctor`）。
 - `devguard install` 會在 repo 根目錄產生**單一份** `.vscode/`（合併所有使用語言的推薦擴充套件、設定與 `eslint.workingDirectories`）與 `.claude/`（為每個元件產生專屬的 `.claude/rules/standards-<元件>.md`），並在各元件目錄產生對應的工具設定檔。
 - 也可以對單一檔案或子目錄檔案執行檢查與修正：
   ```bash

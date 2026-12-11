@@ -1,6 +1,7 @@
 import { claudeCodeCheck } from "./claude-code.ts";
 import { gitHooksCheck } from "./git-hooks.ts";
 import { javaRuntimeCheck } from "./java-runtime.ts";
+import { opencodeCheck } from "./opencode.ts";
 import { createStandardUpgradeCheck } from "./standard-upgrade.ts";
 import { vscodeExtensionsCheck } from "./vscode-extensions.ts";
 import { vscodeInterpreterCheck } from "./vscode-interpreter.ts";
@@ -16,6 +17,7 @@ export const ENVIRONMENT_CHECKS: readonly EnvironmentCheck[] = [
   createStandardUpgradeCheck(),
   gitHooksCheck,
   claudeCodeCheck,
+  opencodeCheck,
   vscodeExtensionsCheck,
   vscodeInterpreterCheck,
   javaRuntimeCheck,
