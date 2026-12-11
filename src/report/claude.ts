@@ -29,7 +29,10 @@ const more = (n: number): string => `還有 ${String(n)} 項`;
  * with 「還有 N 項」 for the rest. Used by `--format claude` and by the Claude hooks' `reason` (SPEC §7.3).
  */
 export function claudeFeedback(findings: readonly Finding[], limits: FeedbackLimits = CLAUDE_FEEDBACK_LIMITS): string {
-  const sorted = [...findings].sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
+  // A violation the baseline records is not listed: it would use up the 20 items on what Claude did not cause (SPEC §7.5).
+  const sorted = findings
+    .filter((f) => f.baselined !== true)
+    .sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
   const lines = [`devguard：${summaryLine(sorted)}`];
   // Room for the 「還有 N 項」 line, should anything be left out.
   const reserve = 1 + more(sorted.length).length;

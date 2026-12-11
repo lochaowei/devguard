@@ -88,6 +88,7 @@
 | `devguard draft` | 專案尚無 `.devguard.yaml` 時，依偵測到的元件與既有工具設定產生宣告草稿（§4.3），不覆寫既有檔案 |
 | `devguard fix [--yes]` | 修正**設定**（§9） |
 | `devguard fix --code [files] [--yes]` | 修正**程式碼**：格式化與可自動修正的 lint |
+| `devguard baseline [--reset] [--yes]` | 記錄既有的程式碼違規（`.devguard-baseline.json`），之後只擋新增的；已有基線檔時只縮減，`--reset` 重新產生（§7.5） |
 | `devguard standard upgrade [目標版本] [--apply]` | 預覽或套用標準升級（§5.5） |
 | `devguard hook git-pre-commit` / `git-pre-push` | 給 git hook 呼叫 |
 | `devguard hook claude-post-edit` / `claude-stop` / `claude-session-start` | 給 Claude Code hook 呼叫，從 stdin 讀取 hook 的 JSON 輸入 |
@@ -516,6 +517,40 @@ CLI 只為專案用到的語言產生設定。monorepo 只在 repo 根目錄放�
 
 ---
 
+### 7.5 違規基線（`devguard baseline`）
+
+讓既有專案先記下**目前已有的程式碼違規**，之後 `check`、git hook、Claude hook、CI 只擋**新增**的違規；修掉的從快照移除，違規數只能減少（ratchet）。這和 `legacy@1.0.0`（§6.5，放寬**標準本身**）不同，兩者可以同時使用。
+
+- **檔案**：repo 根目錄的 `.devguard-baseline.json`，要提交進版控。
+  ```json
+  {
+    "version": 1,
+    "createdBy": "devguard 0.7.0",
+    "entries": {
+      "src/legacy/order.ts": { "eslint/complexity": 3, "tsc/TS2345": 1 },
+      "app/old_service.py": { "mypy/arg-type": 2 }
+    }
+  }
+  ```
+  key 依路徑、rule 排序，不記錄時間戳記，所以沒有變化時不產生 diff。縮減時保留原本的 `createdBy`。
+- **哪些 finding 可以放進基線**：程式碼層（`layer: "code"`）、有 `file` 的**錯誤**，包括 lint、型別檢查與複雜度。**不可以**：格式類（`*/format`、`golangci-lint/fmt`，`fix --code` 可以全部修正）、`code/tool-failed`（工具失敗不是違規）、沒有 `file` 的 finding、設定／一致性／環境層（用 `fix` 或宣告偏離處理）、測試失敗與覆蓋率（用 `legacy` 或宣告偏離）。
+- **比對**：key 是**檔案路徑（相對 repo 根目錄、`/` 分隔；Windows 的 `\` 先正規化）+ rule**，每個 key 記錄數量。不用行號（程式碼移動時會變），不用訊息（例如複雜度 23 變 24 仍是同一筆違規）。已知的取捨：同一檔案修掉一筆某規則的違規、又新增一筆同規則的違規，不會被發現（ESLint bulk suppressions 相同）。
+  - 實際數量 ≤ 基線數量：全部是既有違規，等級改為**提示**，rule 不變，訊息前加「（違規基線）」。因為不是偏離，`--strict` 不會因此失敗。
+  - 實際數量 > 基線數量：無法分辨哪幾筆是新的，所以該 key 的**每一筆**都維持錯誤，訊息附上「基線記錄 N 筆，目前 M 筆」。
+- **範圍**：適用所有執行程式碼檢查的指令：`check`（含 `--staged`、指定檔案、`--full`）、`doctor`、`hook git-pre-commit`、`hook claude-post-edit`／`claude-stop`、`fix --code` 的檢查。只檢查部分檔案時（staged、指定檔案、Claude hook）只比對這些檔案的 key。`hook git-pre-push` 只跑測試與覆蓋率，不受影響。
+- **`baseline/stale`**（提示，`fix` 欄位是 `devguard baseline`）：只在**完整檢查**（`check`、`check --full`、`doctor`，不指定檔案也不加 `--only`）時，某個 key 的實際數量少於基線，或基線裡的檔案已經不存在。每個 key 一筆。檢查本身不寫檔。有工具沒有成功執行（`code/tool-failed`、`environment/tool-missing`）時不給，因為少了的違規不是修掉了。
+- **`baseline/invalid`**（設定層**錯誤**，exit 1）：基線檔不是有效的 JSON、`version` 不是 1，或 `entries` 不是 `{ 檔案: { rule: 正整數 } }`。其他檢查照常執行，但不套用基線。Claude hook 不回報它（宣告與基線本身的問題留給 `doctor`）。
+- **指令** `devguard baseline [--reset] [--yes]`：
+  - 沒有基線檔：執行與 `check --full` 相同的程式碼檢查（不跑測試），把符合範圍的錯誤寫成基線檔。沒有可記錄的違規時不產生檔案，以 0 結束。
+  - 已有基線檔：只**縮減**，把已修掉的違規數量調低、移除數量為 0 的 key，**不會加入新違規**。
+  - `--reset`：重新產生整份基線，可以接受新違規；預覽列出新增與增加的 key，讓 review PR 的人看得到。基線檔無法使用時也用它重新產生。
+  - 先預覽；互動規則與 exit code 同 `fix`（§9.3、§11）：互動式終端機詢問、`--yes` 直接套用、非互動環境沒有 `--yes` 只預覽並以 1 結束。已是最新時以 0 結束、不寫檔。
+  - 宣告無法讀取，或有檢查工具沒有成功執行時，不寫入（以 1 結束），避免用不完整的結果清掉既有的項目。
+- **輸出格式**：見 §11（`json` 的 `baselined`、`sarif` 的 `baselineState`、`claude` 不列基線內的 finding、`vscode` 為 hint）。
+- **其他**：`devguard draft` 不產生基線，結尾提示可以執行 `devguard baseline`。`standard upgrade` 的預覽只執行設定層檢查（§5.5），不跑程式碼檢查，所以沒有程式碼層的新錯誤需要和基線比對。
+
+---
+
 ## 8. 一致性檢查
 
 | 比對項目 | 不一致時 |
@@ -595,10 +630,10 @@ devguard 不檢查也不寫入套件從哪裡下載（#64；npm 的部分先於 
 | 格式 | 用途 | 內容 |
 |---|---|---|
 | `text`（預設） | 給人看 | 依元件分組，再依等級排序（錯誤、偏離、提示）；每一項附上修正方式，並標明能否用 `fix` 處理；最後一行總結各等級的數量；提示預設只顯示數量，`--verbose` 才展開 |
-| `json` | CI、工具 | `{ standard, components[], findings[] }`；每個 finding 包含 `level`、`component`、`layer`（設定、環境、一致性、程式碼）、`rule`、`file`、`line`、`message`、`fix` |
-| `sarif` | 程式碼審查平台 | 只包含程式碼類問題 |
-| `vscode` | problem matcher | 每個問題一行：`檔案:行:欄: 等級: 訊息 [規則]` |
-| `claude` | Claude Code | 最多 20 項，少於 4,000 字元 |
+| `json` | CI、工具 | `{ standard, components[], findings[] }`；每個 finding 包含 `level`、`component`、`layer`（設定、環境、一致性、程式碼）、`rule`、`file`、`line`、`message`、`fix`；違規基線（§7.5）內的 finding 另有 `"baselined": true` |
+| `sarif` | 程式碼審查平台 | 只包含程式碼類問題；有違規基線時，每筆 result 帶 SARIF 內建的 `baselineState`：基線內的是 `unchanged`，其餘是 `new` |
+| `vscode` | problem matcher | 每個問題一行：`檔案:行:欄: 等級: 訊息 [規則]`；基線內的 finding 等級是 hint（`info`） |
+| `claude` | Claude Code | 最多 20 項，少於 4,000 字元；違規基線內的 finding 不列出（也不計入摘要），避免上限被既有違規占滿 |
 
 **exit code**
 - `0`：通過（只有偏離或提示時也算通過）。
@@ -610,7 +645,7 @@ devguard 不檢查也不寫入套件從哪裡下載（#64；npm 的部分先於 
   - 各輸出格式依自己的規則包含這筆錯誤：`text`、`json`、`vscode`、`claude` 會列出，`sarif` 只含程式碼類問題所以不列（exit code 仍是 `1`）。
   - 例外：`standard upgrade --apply` 必須執行套件管理工具才能完成，找不到它時與指令失敗一樣以 `2` 結束並印出安裝指令。
 - 加上 `--strict` 時，偏離也算失敗，回傳 `1`。
-- 會修改檔案的指令沒有套用待寫入的變更時也回傳 `1`：`fix`、`fix --code`、`install` 被拒絕或在非互動環境沒有 `--yes`；`standard upgrade` 沒有 `--apply` 而有變更待套用（只預覽、不詢問，讓 CI 能偵測「需要升級」）。
+- 會修改檔案的指令沒有套用待寫入的變更時也回傳 `1`：`fix`、`fix --code`、`install`、`baseline` 被拒絕或在非互動環境沒有 `--yes`；`standard upgrade` 沒有 `--apply` 而有變更待套用（只預覽、不詢問，讓 CI 能偵測「需要升級」）。
 
 來源：[fix 行為與檢查報告格式](.scratch/coding-standards-guard/issues/17-fix-and-report-format.md)
 

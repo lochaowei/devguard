@@ -5,7 +5,7 @@ import { CODE_CATEGORIES, type CodeCategory } from "../code/types.ts";
 import { lastSeenPath } from "../claude/setup.ts";
 import { normalizePath } from "../declaration/path.ts";
 import { runDoctor } from "../doctor.ts";
-import { checkTargets, codeCheckContext, codeTargets } from "../layers/code.ts";
+import { checkBaselined, codeCheckContext, codeTargets } from "../layers/code.ts";
 import { declarationLayer } from "../layers/declaration.ts";
 import type { CheckLayer } from "../layers/types.ts";
 import { nodeExec } from "../process/exec.ts";
@@ -40,7 +40,7 @@ function codeChecks(categories: readonly CodeCategory[]): CheckLayer {
         const kept = new Set(categories.filter((c) => t.target.categories.has(c)));
         return kept.size === 0 ? [] : [{ ...t, target: { ...t.target, categories: kept } }];
       });
-      return { findings: await checkTargets(targets, codeCheckContext(ctx)) };
+      return { findings: await checkBaselined(targets, codeCheckContext(ctx), false) };
     },
   };
 }

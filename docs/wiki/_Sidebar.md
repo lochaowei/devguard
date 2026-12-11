@@ -11,6 +11,7 @@
 - [install](Command-install.md)
 - [check](Command-check.md)
 - [fix](Command-fix.md)
+- [baseline](Command-baseline.md)
 - [doctor](Command-doctor.md)
 - [hook](Command-hook.md)
 - [standard upgrade](Command-standard-upgrade.md)

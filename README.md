@@ -12,7 +12,7 @@
 
 ## 目前狀態
 
-**SPEC 的指令都已實作**（`check`、`doctor`、`fix`、`install`、`hook`、`draft`、`standard upgrade`）。以 Bun 打包成 Windows、Linux、macOS 的單一執行檔，透過 GitHub Release 發佈（見[安裝](#安裝)）。見下方[路線圖](#路線圖)與[已知限制](#已知限制)。
+**SPEC 的指令都已實作**（`check`、`doctor`、`fix`、`install`、`hook`、`draft`、`baseline`、`standard upgrade`）。以 Bun 打包成 Windows、Linux、macOS 的單一執行檔，透過 GitHub Release 發佈（見[安裝](#安裝)）。見下方[路線圖](#路線圖)與[已知限制](#已知限制)。
 
 - **專案宣告與草稿**：解析並檢查 `.devguard.yaml`（9 種標準項目類型、覆寫與偏離規則、到期日檢查、未涵蓋程式檔提示），以及依既有設定產生宣告草稿（`devguard draft`，含 Gradle、pnpm、yarn、Poetry、Biome、Jest、pyright、basedpyright 等工具選擇）。
 - **四語言設定檢查與一致性檢查**：Python（`pyproject.toml`、`ruff.toml`、`pyrightconfig.json`）、Go（golangci-lint 採用的 `.golangci.json` / `.toml` / `.yaml` / `.yml`、`go.mod`）、TypeScript（`tsconfig.json`、ESLint、Prettier、Biome、Vitest / Jest、`package.json`）、Java（`pom.xml`、`build.gradle(.kts)`、PMD ruleset、`lombok.config`）與共通 `.gitattributes`（`* text=auto eol=lf`）。monorepo 的子元件沿用上層目錄的共用設定檔。
@@ -527,6 +527,7 @@ GLOSSARY.md              用語定義
 - [x] Bun 打包單一 exe、smoke test 與 T1 / T2 實機測試（§3.1、§13，#27）
 - [x] 以 GitHub Release 發佈 exe（§3.1；原本規劃的簽章與內部 Scoop bucket 已取消，#28）
 - [x] 發佈 Linux 與 macOS 執行檔，CI 在三種作業系統上執行（§3.1，#80）
+- [x] 違規基線：`devguard baseline` 記錄既有的程式碼違規，只擋新增的（§7.5，#229）
 
 ### 已知限制
 

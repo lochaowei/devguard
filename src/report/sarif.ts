@@ -17,6 +17,10 @@ export function renderSarif(input: ReportInput, version: string): string {
   const located = code.filter((f) => f.file !== undefined);
   const unlocated = code.filter((f) => f.file === undefined);
   const ruleIds = [...new Set(located.map((f) => f.rule))];
+  // With a violation baseline in play, say which results are new and which it records (SPEC §7.5, §11).
+  const hasBaseline = input.findings.some((f) => f.baselined === true || f.rule.startsWith("baseline/"));
+  const baselineState = (f: Finding) =>
+    hasBaseline ? { baselineState: f.baselined === true ? "unchanged" : "new" } : {};
   const log = {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
@@ -45,6 +49,7 @@ export function renderSarif(input: ReportInput, version: string): string {
           ruleIndex: ruleIds.indexOf(f.rule),
           level: SARIF_LEVEL[f.level],
           message: { text: f.message },
+          ...baselineState(f),
           locations: [
             { physicalLocation: { artifactLocation: { uri: f.file, uriBaseId: "%SRCROOT%" }, region: region(f) } },
           ],

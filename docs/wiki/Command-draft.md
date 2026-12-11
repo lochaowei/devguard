@@ -90,6 +90,7 @@ $ devguard draft
 $ devguard draft
 已產生宣告草稿 C:\work\mixed\.devguard.yaml（3 個元件）
 請確認元件並填寫所有 TODO 理由，再執行 devguard check
+既有程式有大量違規時，可以執行 devguard baseline 先記下既有違規，只擋新增的
 ```
 
 ```yaml
