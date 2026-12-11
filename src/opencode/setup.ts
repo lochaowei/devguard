@@ -6,9 +6,11 @@ import { parseJsonc } from "../settings/config-files.ts";
 import { readIfExists } from "../shared/fs.ts";
 import { isRecord } from "../shared/guards.ts";
 import { workspaceLayout } from "../vscode/workspace.ts";
+import { OPENCODE_PLUGIN, OPENCODE_PLUGIN_TEXT } from "./plugin.ts";
 
 /** The opencode files `devguard install` generates (SPEC §7.3). opencode 2.x only (ADR 0002). */
 export const OPENCODE_COMMAND = ".opencode/commands/standards-doctor.md";
+export { OPENCODE_PLUGIN };
 /** The one `instructions` entry devguard manages: the rules the Claude Code setup already generates. */
 export const RULES_GLOB = ".claude/rules/standards-*.md";
 
@@ -43,9 +45,11 @@ export async function usesOpencode(cwd: string): Promise<boolean> {
   }
 }
 
-/** The project has devguard's opencode setup: its `instructions` entry in a config file, or its command file. */
+/** The project has devguard's opencode setup: its `instructions` entry in a config file, or its command or plugin file. */
 export async function hasOpencodeSetup(cwd: string): Promise<boolean> {
-  if ((await readIfExists(join(cwd, OPENCODE_COMMAND))) !== undefined) return true;
+  for (const file of [OPENCODE_COMMAND, OPENCODE_PLUGIN]) {
+    if ((await readIfExists(join(cwd, file))) !== undefined) return true;
+  }
   return (await existingConfigs(cwd)).some((c) => hasRulesEntry(c.text));
 }
 
@@ -80,5 +84,9 @@ export async function opencodeRepairs(cwd: string, resolution: Resolution): Prom
   const instructions: Repair[] = present
     ? []
     : [{ op: "add", file: target, path: ["instructions"], value: RULES_GLOB, layout: workspaceLayout(resolution) }];
-  return [...instructions, { op: "generate", file: OPENCODE_COMMAND, content: OPENCODE_COMMAND_TEXT }];
+  return [
+    ...instructions,
+    { op: "generate", file: OPENCODE_COMMAND, content: OPENCODE_COMMAND_TEXT },
+    { op: "generate", file: OPENCODE_PLUGIN, content: OPENCODE_PLUGIN_TEXT },
+  ];
 }

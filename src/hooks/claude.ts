@@ -1,17 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { runCheck, TOOL_MISSING_RULE } from "../check.ts";
-import { CODE_CATEGORIES, type CodeCategory } from "../code/types.ts";
+import { dirname, join } from "node:path";
+import { CODE_CATEGORIES } from "../code/types.ts";
 import { lastSeenPath } from "../claude/setup.ts";
-import { normalizePath } from "../declaration/path.ts";
 import { runDoctor } from "../doctor.ts";
-import { checkBaselined, codeCheckContext, codeTargets } from "../layers/code.ts";
-import { declarationLayer } from "../layers/declaration.ts";
-import type { CheckLayer } from "../layers/types.ts";
 import { nodeExec } from "../process/exec.ts";
 import { claudeFeedback } from "../report/claude.ts";
 import type { Finding } from "../report/finding.ts";
 import { exitCodeFor, problemsOnly } from "../report/render.ts";
+import { checkFiles, inProject, print } from "./check-files.ts";
 import type { HookContext } from "./pre-commit.ts";
 import { isFile } from "../shared/fs.ts";
 import { isRecord } from "../shared/guards.ts";
@@ -22,47 +18,6 @@ async function hookInput(ctx: HookContext): Promise<Record<string, unknown>> {
   if (text.trim() === "") return {};
   const parsed: unknown = JSON.parse(text);
   return isRecord(parsed) ? parsed : {};
-}
-
-function print(ctx: HookContext, text: string): void {
-  (ctx.stdout ?? ctx.write)(text);
-}
-
-/**
- * The code checks of the given categories (SPEC §7.1), through the same CodeCheckers as `check`; a target keeps
- * only those of its own categories (non-source files get the format check alone).
- */
-function codeChecks(categories: readonly CodeCategory[]): CheckLayer {
-  return {
-    id: "code",
-    async run(ctx) {
-      const targets = (await codeTargets(ctx)).flatMap((t) => {
-        const kept = new Set(categories.filter((c) => t.target.categories.has(c)));
-        return kept.size === 0 ? [] : [{ ...t, target: { ...t.target, categories: kept } }];
-      });
-      return { findings: await checkBaselined(targets, codeCheckContext(ctx), false) };
-    },
-  };
-}
-
-/** Code findings for these repo-relative files. Problems with the declaration itself are left to doctor. */
-async function checkFiles(
-  ctx: HookContext,
-  files: readonly string[],
-  categories: readonly CodeCategory[],
-): Promise<Finding[]> {
-  if (files.length === 0) return [];
-  const scope = { files, full: false };
-  const options = { ...ctx, scope, listFiles: () => Promise.resolve([...files]) };
-  const result = await runCheck(options, [declarationLayer, codeChecks(categories)]);
-  return result.findings.filter((f) => f.layer === "code" || f.rule === TOOL_MISSING_RULE);
-}
-
-/** A path from the hook input as a repo-relative path, or undefined when it lies outside the project. */
-function inProject(cwd: string, path: string): string | undefined {
-  const rel = relative(cwd, resolve(cwd, path));
-  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return undefined;
-  return normalizePath(rel);
 }
 
 const block = (findings: readonly Finding[]) => JSON.stringify({ decision: "block", reason: claudeFeedback(findings) });

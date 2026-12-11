@@ -16,7 +16,7 @@
 | 防線 | 時機 | 作用 |
 |---|---|---|
 | 第一道：VS Code | 撰寫時 | 擴充套件即時顯示問題 |
-| 第二道：AI 編碼代理（Claude Code；opencode 2.x 最小版） | 代理編輯檔案時 | 事前告知標準、事中檢查並回饋（僅 Claude Code）、提供診斷指令 |
+| 第二道：AI 編碼代理（Claude Code；opencode 2.x） | 代理編輯檔案時 | 事前告知標準、事中檢查並回饋（僅 Claude Code）、提供診斷指令 |
 | 第三道：git hook | commit 與 push 時 | pre-commit 擋下不合格的變更；pre-push 只在開發者以 `DEVGUARD_PRE_PUSH=full` 開啟時跑完整測試 |
 
 **核心原則**
@@ -29,7 +29,7 @@
 **範圍外**
 - 授權（license）檢查
 - 自寫 VS Code extension
-- Claude Code plugin 與 marketplace；opencode 的外掛與 hook（opencode 只做最小版，見 §7.3 與 [ADR 0002](docs/adr/0002-opencode-as-second-line.md)）
+- Claude Code plugin 與 marketplace；opencode 的 npm 外掛套件與版本檢查（opencode 的外掛只有 `devguard install` 產生的單一 `.js` 檔，見 §7.3 與 [ADR 0002](docs/adr/0002-opencode-as-second-line.md)、[ADR 0003](docs/adr/0003-generated-opencode-plugin.md)）
 - CI（第四道防線）。不在範圍內，但 CLI 必須能直接在 CI 執行
 - 標準的治理流程（誰能修改、審核方式、發佈頻率）
 
@@ -92,6 +92,7 @@
 | `devguard standard upgrade [目標版本] [--apply] [--code]` | 預覽或套用標準升級（§5.5） |
 | `devguard hook git-pre-commit` / `git-pre-push` | 給 git hook 呼叫 |
 | `devguard hook claude-post-edit` / `claude-stop` / `claude-session-start` | 給 Claude Code hook 呼叫，從 stdin 讀取 hook 的 JSON 輸入 |
+| `devguard hook opencode-post-edit <檔案…>` / `opencode-stop <檔案…>` | 給 opencode 外掛（§7.3）呼叫：檔案當參數，stdout 是純文字回饋，exit 0 沒有問題、1 有問題 |
 
 - 每個指令都接受 `--cwd <dir>`，指定專案根目錄（預設為目前目錄）。
 - 各 `hook` 子指令自行處理該防線的輸入格式與 exit code 語意。
@@ -491,11 +492,18 @@ CLI 只為專案用到的語言產生設定。monorepo 只在 repo 根目錄放�
   - Claude Code 版本必須達到 `claude.minVersion`。
   - 專案有 `.claude/` 設定、但沒有 `claude-last-seen` 檔案時提示：「Claude Code 的 hook 可能從未執行過，或尚未信任此資料夾」。
 
-**opencode（最小版）**：只支援 opencode 2.x（`@opencode/cli`），不支援 1.x。專案已有 `opencode.json(c)` 或 `.opencode/` 時，`devguard install` 另外產生以下檔案（`check` / `fix` 只維護已存在的）；不含外掛、`devguard hook opencode-*` 與版本檢查（見 [ADR 0002](docs/adr/0002-opencode-as-second-line.md)）。
+**opencode**：只支援 opencode 2.x（`@opencode/cli`），不支援 1.x。專案已有 `opencode.json(c)` 或 `.opencode/` 時，`devguard install` 另外產生以下檔案（`check` / `fix` 只維護已存在的）。不新增 `opencode.minVersion`，不發新的標準版本（見 [ADR 0002](docs/adr/0002-opencode-as-second-line.md)、[ADR 0003](docs/adr/0003-generated-opencode-plugin.md)）。
 
 - **`instructions` 鍵**（managed）：加入 `.claude/rules/standards-*.md`，指向 Claude Code 已產生的共用規則；opencode 沒有 `paths` 條件載入，每個 session 都會載入全部規則。寫進優先順序最高的既有設定檔（`.opencode/opencode.jsonc`、`.opencode/opencode.json`、`opencode.jsonc`、`opencode.json`，都沒有時新建根目錄的 `opencode.json`）；任何一份已有這一項就不再重複加入。其他鍵與註解不動。
 - **`.opencode/commands/standards-doctor.md`**（generated）：`/standards-doctor`，以 `` !`devguard doctor --format claude --exit-zero` `` 嵌入結果。
-- **環境檢查**（`doctor`）：專案有 `opencode.json(c)` 或 `.opencode/` 時，用 `--version` 找 `opencode`（npm `@opencode/cli`；Windows 同時試 `opencode.cmd`）或 `opencode-cli`（opencode 桌面版附帶），都找不到只給一筆**提示**（不影響 exit code），說明安裝方式。不檢查版本，沒有 `opencode.minVersion`。
+- **`.opencode/plugins/devguard.js`**（generated）：opencode 自動載入的外掛，是 devguard 第一次產生程式碼形式的檔案。純 JavaScript、不 import `@opencode/plugin`、不改 `opencode.json`（專案不必安裝任何套件，也不會被自己的 `tsc` 與 ESLint 的型別規則誤抓；檔頭有 `/* eslint-disable */`，內容符合 Prettier 預設格式，格式選項不同的專案要把它加進 `.prettierignore`）。`check` 比對內容，過舊或被改過回報 `settings/opencode` 錯誤，`fix` 重新產生；不是 devguard 產生的同名檔案不覆寫。外掛只啟動 `devguard hook opencode-*`，檢查邏輯都在 devguard。
+  - **對應 Claude Code**：`execute.after` ≈ `PostToolUse`；`experimental.idle` 加 `ctx.session.synthetic` ≈ `Stop` 加 `decision: "block"`。
+  - `execute.after`：工具是 `edit`、`write`、`patch`（或 `multiedit`、`apply_patch`）且狀態為 `completed` 時，把 `input` 的路徑（`path`／`filePath`／`file_path`；patch 文字中 `*** Add File`、`*** Update File`、`*** Move to` 標頭的路徑）以專案根目錄 resolve 成絕對路徑，執行 `devguard hook opencode-post-edit <檔案…>`（lint 與格式，不跑型別檢查）。有問題時把回饋附加到 `result.content`（模型看得到，終端機的 diff 顯示不含），並記下這個 session 編輯過的檔案。
+  - `experimental.idle`：`e.background` 不是空的時候直接 return；否則對這個 session 編輯過的檔案執行 `devguard hook opencode-stop <檔案…>`（lint、格式、型別）。有問題時以 `ctx.session.synthetic` 送一則措辭像工具回報（不用命令句）的訊息，讓模型繼續修正；每項附的修正方式與 Claude Code 相同（`claudeFeedback`），讓模型知道可自動修正的項目可執行 `devguard fix --code <檔案>`。每個 session 連續最多送 2 次（外掛行程記憶體中的計數，2.x 沒有 `stop_hook_active`），乾淨時歸零；達到上限時放行並重設計數，下一輪重新計算。
+  - **啟動方式**：`spawnSync("devguard", …)`，只靠 PATH，cwd 是專案根目錄；Windows 上找不到時（`ENOENT`／`EINVAL`）以 `shell: true` 再試一次（npm 的 `devguard.cmd` shim）。找不到 devguard、逾時（120 秒）、或 hook 以 0 與 1 以外的碼結束時，外掛靜默略過，不丟例外、不影響 session，只在記錄檔寫一行（環境變數 `DEVGUARD_OPENCODE_LOG`，預設是暫存目錄的 `devguard-opencode-plugin.log`）。
+  - **`devguard hook opencode-post-edit <檔案…>`／`opencode-stop <檔案…>`**：檔案當參數（絕對或相對路徑；專案外或不存在的略過），只回報這些檔案的 finding（外加 `environment/tool-missing`）。stdout 是純文字，格式同 `--format claude`（`claudeFeedback`：最多 20 項、少於 4,000 字元）；沒有問題時不輸出並 exit 0，有錯誤時輸出並 exit 1。違規基線（§7.5）照常套用：基線內的違規不回報。
+  - **限制**：使用者中斷（Esc、Ctrl+C）後 `experimental.idle` 不觸發，不會被擋下；回饋只有模型看得到，使用者看不到；`experimental.idle` 在 opencode 2.x 標為 Experimental，介面可能變動；只追蹤檔案工具改的檔案，透過 shell 改的不算（Claude 的 `Stop` 用 `git status` 找得到）；外掛載入失敗時 opencode 只寫 WARN log，使用者不會被通知，所以由 `check`／`doctor` 檢查檔案存在且內容正確；模型可能把 synthetic 當成可疑內容而不處理，防線的效果取決於模型。
+- **環境檢查**（`doctor`）：專案有 `opencode.json(c)` 或 `.opencode/` 時，用 `--version` 找 `opencode`（npm `@opencode/cli`；Windows 同時試 `opencode.cmd`）或 `opencode-cli`（opencode 桌面版附帶），都找不到只給一筆**提示**（不影響 exit code），說明安裝方式。不檢查版本。專案已有 devguard 的 opencode 設定、但外掛不存在或過舊時，`check` 與 `doctor` 回報 `settings/opencode` 錯誤，修正指令是 `devguard fix`。
 
 來源：[Claude Code 擴充機制研究](.scratch/coding-standards-guard/research/04-claude-code-mechanisms.md)、[Claude Code 防線整合設計](.scratch/coding-standards-guard/issues/13-claude-code-integration.md)
 
@@ -553,7 +561,7 @@ CLI 只為專案用到的語言產生設定。monorepo 只在 repo 根目錄放�
 - **比對**：key 是**檔案路徑（相對 repo 根目錄、`/` 分隔；Windows 的 `\` 先正規化）+ rule**，每個 key 記錄數量。不用行號（程式碼移動時會變），不用訊息（例如複雜度 23 變 24 仍是同一筆違規）。已知的取捨：同一檔案修掉一筆某規則的違規、又新增一筆同規則的違規，不會被發現（ESLint bulk suppressions 相同）。
   - 實際數量 ≤ 基線數量：全部是既有違規，等級改為**提示**，rule 不變，訊息前加「（違規基線）」。因為不是偏離，`--strict` 不會因此失敗。
   - 實際數量 > 基線數量：無法分辨哪幾筆是新的，所以該 key 的**每一筆**都維持錯誤，訊息附上「基線記錄 N 筆，目前 M 筆」。
-- **範圍**：適用所有執行程式碼檢查的指令：`check`（含 `--staged`、指定檔案、`--full`）、`doctor`、`hook git-pre-commit`、`hook claude-post-edit`／`claude-stop`、`fix --code` 的檢查。只檢查部分檔案時（staged、指定檔案、Claude hook）只比對這些檔案的 key。`hook git-pre-push` 只跑測試與覆蓋率，不受影響。
+- **範圍**：適用所有執行程式碼檢查的指令：`check`（含 `--staged`、指定檔案、`--full`）、`doctor`、`hook git-pre-commit`、`hook claude-post-edit`／`claude-stop`、`hook opencode-post-edit`／`opencode-stop`、`fix --code` 的檢查。只檢查部分檔案時（staged、指定檔案、Claude hook）只比對這些檔案的 key。`hook git-pre-push` 只跑測試與覆蓋率，不受影響。
 - **`baseline/stale`**（提示，`fix` 欄位是 `devguard baseline`）：只在**完整檢查**（`check`、`check --full`、`doctor`，不指定檔案也不加 `--only`）時，某個 key 的實際數量少於基線，或基線裡的檔案已經不存在。每個 key 一筆。檢查本身不寫檔。有工具沒有成功執行（`code/tool-failed`、`environment/tool-missing`）時不給，因為少了的違規不是修掉了。
 - **`baseline/invalid`**（設定層**錯誤**，exit 1）：基線檔不是有效的 JSON、`version` 不是 1，或 `entries` 不是 `{ 檔案: { rule: 正整數 } }`。其他檢查照常執行，但不套用基線。Claude hook 不回報它（宣告與基線本身的問題留給 `doctor`）。
 - **指令** `devguard baseline [--reset] [--yes]`：
@@ -699,12 +707,15 @@ devguard 不檢查也不寫入套件從哪裡下載（#64；npm 的部分先於 
 | T2 | Bun 在 Windows 上尚未修正的子程序 bug（#32011、#40846、#43660），對執行 `.cmd`、stdin 管線、hook 的影響 | ✅ Bun 1.4.4 exe 中 7 項 probe 全部通過，與 Node 相同（#27） |
 | T3 | 在團隊實際使用的 Claude Code 版本上，驗證 `onFailure`、exec form、`stop_hook_active` 的行為 | ✅ Claude Code 2.1.309 與規格一致；另加入 `doctor --exit-zero` 給 skill 使用（#23） |
 | T7 | 在 opencode 2.5.1（Windows，免費模型）驗證外掛：`execute.after` 附加回饋模型是否看得到、`experimental.idle` 加 `synthetic` 能否讓模型修正後再停與次數上限、外掛如何啟動 `devguard`、`.js`／`.ts` 外掛載入 | ✅ 四項都可行（2026-12-11）：3 個免費模型都看得到附加的回饋並能照 idle 的 synthetic 修正；外掛自己計數的 2 次上限有效；中斷後 idle 不觸發；外掛跑在 Bun 1.4.4，PATH 上的 `devguard` 可直接 `spawnSync`，明確 `.cmd` 路徑不開 shell 會 `EINVAL`；`.js` 不 import 即可載入；載入失敗只寫 WARN log。見 [opencode-plugin-prototype.md](docs/research/opencode-plugin-prototype.md)（#230） |
+| T8 | 以 #232 實作的外掛在 opencode 2.5.1（Windows，`run --standalone`，免費模型）端對端驗證：模型有哪些改檔工具、`execute.after` 回饋、`experimental.idle` 擋下與次數上限、舊版 devguard 的退路 | ✅（2026-12-11）改檔工具是 `edit`（`path`）與 `write`（`path`），沒有 `multiedit`／`apply_patch`；registry 有 `patch` 但免費模型沒有拿到。回饋與擋下都生效，2 次上限有效；PATH 上的舊版 devguard（不認得 hook）以 exit 2 結束，外掛略過並寫 log，session 不受影響。TUI／桌面版、多 session、subagent 未驗證。見 [opencode-plugin-prototype.md](docs/research/opencode-plugin-prototype.md) 第 11 節（#232） |
 
 **待實機測試**
 
 | # | 項目 | 失敗時的退路 |
 |---|---|---|
 | — | 目前沒有。原本的 T4–T6（內部 marketplace、npm audit bulk 端點、osv-scanner 離線模式）隨鏡像與弱點掃描一起移除（#64） | — |
+
+**opencode 外掛尚未驗證的項目（#232）**：只在 opencode 2.5.1 的 `opencode run --standalone`（Windows）以免費模型驗證過。下列情況沒有測，不要當成已驗證：TUI 與桌面版（外掛載入與事件行為）、同時多個 session、subagent（`background` 中有 subagent 時的行為）、`patch` 工具的 `input` 實際形狀（2.5.1 的免費模型不會用到它，外掛依 patch 文字標頭解析，只有單元測試）、經由 shell 改檔、npm 安裝的 `devguard.cmd` shim 在 opencode 內的實際行為（實測用的是以 node 啟動 `cli.ts` 的 shim）、外掛行程重啟後的計數。
 
 ---
 

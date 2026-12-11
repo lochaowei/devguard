@@ -13,7 +13,7 @@
   fix            修正設定（工具設定檔、.vscode/、.claude/、git hook）：先預覽，確認後套用；--yes 直接套用
   fix --code [檔案…]  修正程式碼（格式化與可自動修正的 lint），修正後回報剩餘問題
   install        產生各防線的設定並安裝 git pre-commit 與 pre-push hook：先預覽，確認後套用；--yes 直接套用
-  hook <名稱>    給 hook 呼叫：git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop
+  hook <名稱>    給 hook 呼叫：git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop|opencode-post-edit|opencode-stop
   baseline       記錄既有的程式碼違規（.devguard-baseline.json），之後只擋新增的：已有基線檔時只縮減；--reset 重新產生；先預覽，--yes 直接套用
   draft          沒有 .devguard.yaml 時，依偵測到的元件與工具設定產生宣告草稿（不覆寫既有檔案）
   standard upgrade [目標版本] [--code]

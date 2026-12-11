@@ -1,6 +1,6 @@
 # `devguard hook <名稱>`
 
-給 git hook 與 Claude Code hook 呼叫的入口，平常不需要自己執行。每個名稱各自處理輸入，並回傳呼叫端預期的 exit code 與輸出格式。
+給 git hook、Claude Code hook 與 opencode 外掛呼叫的入口，平常不需要自己執行。每個名稱各自處理輸入，並回傳呼叫端預期的 exit code 與輸出格式。
 
 這些 hook 由 [`install`](Command-install.md) 安裝。本頁的範例都以[示範專案](CLI-Reference.md#示範專案)實際執行取得。
 
@@ -9,12 +9,12 @@
 ## 用法
 
 ```text
-devguard hook git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop [--cwd <dir>]
+devguard hook git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop|opencode-post-edit|opencode-stop [--cwd <dir>]
 ```
 
-不認得的名稱以 exit `2` 結束：`不認得的 hook「nope」，可用的有 git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop`。
+不認得的名稱以 exit `2` 結束：`不認得的 hook「nope」，可用的有 git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop|opencode-post-edit|opencode-stop`。
 
-## 五個 hook 一覽
+## 七個 hook 一覽
 
 | 名稱 | 觸發時機 | 檢查範圍 | 輸出到 | 有問題時的效果 |
 |---|---|---|---|---|
@@ -23,6 +23,8 @@ devguard hook git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|
 | [`claude-session-start`](#claude-session-start) | Claude Code 開始工作階段 | `doctor --quiet` | stdout，Claude Code 加進工作階段的 context | 只提供資訊，exit `0` |
 | [`claude-post-edit`](#claude-post-edit) | Claude 用 `Edit` / `Write` 改完一個檔案 | 該檔案的 lint、format | stdout 的 JSON：`decision: "block"` | Claude 收到問題並繼續修正，exit `0` |
 | [`claude-stop`](#claude-stop) | Claude 要結束這一輪 | 工作目錄中所有變更檔案的 lint、format、typecheck | stdout 的 JSON：`decision: "block"` 或 `systemMessage` | Claude 繼續修正；第二次仍失敗就放行並告訴開發者，exit `0` |
+| [`opencode-post-edit`](#opencode-post-edit) | opencode 外掛在模型用 `edit`／`write`／`patch` 改完檔案後呼叫，檔案當參數 | 這些檔案的 lint、format | stdout 的純文字回饋 | 有問題 exit `1` 並輸出，外掛把回饋附加到工具結果給模型；沒有問題 exit `0`、不輸出 |
+| [`opencode-stop`](#opencode-stop) | opencode 外掛在 session 要閒置時（`experimental.idle`）呼叫，檔案是這個 session 編輯過的 | 這些檔案的 lint、format、typecheck | stdout 的純文字回饋 | 有問題 exit `1` 並輸出，外掛送訊息讓模型繼續修正，每個 session 連續最多 2 次 |
 
 所有 hook 遇到專案工具沒有安裝時，都會把它列成一筆錯誤（`environment/tool-missing`，附安裝指令）並繼續跑，與 `check` 相同。
 
@@ -171,6 +173,42 @@ $ echo '{"stop_hook_active":true}' | devguard hook claude-stop
 
 ---
 
+## `opencode-post-edit`
+
+```text
+devguard hook opencode-post-edit <檔案…> [--cwd <dir>]
+```
+
+由 [`install`](Command-install.md) 產生的 opencode 外掛（`.opencode/plugins/devguard.js`）呼叫，不是給人直接用的。與 Claude 的 hook 不同，檔案是**命令列參數**，不從 stdin 讀 JSON。
+
+### 執行流程
+
+1. 檔案參數可以是絕對路徑，或相對於 `--cwd`（預設目前目錄）的路徑。不在專案目錄內、或不存在的檔案略過；沒有任何檔案時直接 exit `0`。
+2. 對這些檔案跑 lint 與 format（不跑 typecheck）。只回報這些檔案的問題（外加 `environment/tool-missing`：工具沒裝時說明怎麼安裝）；其他檔案、宣告本身的問題不報。
+3. 違規基線（[`baseline`](Command-baseline.md)）照常套用：基線內的違規不回報。
+4. 沒有錯誤：不輸出、exit `0`。有錯誤：stdout 印純文字回饋（與 `check --format claude` 相同：摘要行加每項問題，最多 20 項、少於 4,000 字元）並 exit `1`。
+
+### 範例
+
+```text
+$ devguard hook opencode-post-edit src/sub.ts; echo "exit=$?"
+devguard：1 個錯誤、0 個偏離、0 個提示
+- 錯誤 src/sub.ts:1 格式不符合 Prettier [prettier/format]（修正：devguard fix --code src/sub.ts）
+exit=1
+```
+
+---
+
+## `opencode-stop`
+
+```text
+devguard hook opencode-stop <檔案…> [--cwd <dir>]
+```
+
+和 [`opencode-post-edit`](#opencode-post-edit) 相同（參數、輸出、exit code、只回報指定檔案、基線），差別只有檢查範圍多了 typecheck。檔案是外掛記下的、這個 session 編輯過的檔案；外掛每個 session 連續最多擋 2 次，乾淨時歸零。
+
+---
+
 ## 常見錯誤與排解
 
 | 現象 | 原因與處理 |
@@ -179,6 +217,7 @@ $ echo '{"stop_hook_active":true}' | devguard hook claude-stop
 | pre-push 很慢 | 設定了 `DEVGUARD_PRE_PUSH=full`：它會跑所有元件的完整測試，與這次 push 的內容無關。不需要時移除這個環境變數，交給 CI 的 `check --full` |
 | pre-push 沒有跑測試 | 預設就是如此。要在 push 前把關，設定 `DEVGUARD_PRE_PUSH=full`，或在 push 前自己執行 `devguard check --full` |
 | pre-commit 回報 `node_modules/` 下檔案的 `tsc` 錯誤 | `tsc` 檢查整個元件，依賴本身的型別錯誤也會被回報。通常表示依賴沒裝完整（例如缺 peer dependency），重新安裝依賴 |
+| opencode 外掛沒有回饋 | 外掛要在 PATH 上找得到 `devguard`，找不到時靜默略過（記錄檔：環境變數 `DEVGUARD_OPENCODE_LOG`，預設是暫存目錄的 `devguard-opencode-plugin.log`）；PATH 上是舊版 devguard 時不認得 `opencode-*`（exit 2），也只寫記錄檔。執行 `devguard doctor` 確認外掛檔案是最新的 |
 | Claude Code 的 hook 似乎沒有執行 | 執行 `devguard doctor`。`environment/claude-never-ran` 表示還沒信任此資料夾，或 hook 從未執行過 |
 
 ---
@@ -189,4 +228,4 @@ $ echo '{"stop_hook_active":true}' | devguard hook claude-stop
 - [`check`](Command-check.md)：`check --staged` 與 `check --full`
 - [`doctor`](Command-doctor.md)：確認 hook 是否安裝、是否被改過
 - 規格：[SPEC §7.1、§7.3、§7.4](../../SPEC.md)
-- 實作：[`src/hooks/registry.ts`](../../src/hooks/registry.ts)、[`src/hooks/pre-commit.ts`](../../src/hooks/pre-commit.ts)、[`src/hooks/pre-push.ts`](../../src/hooks/pre-push.ts)、[`src/hooks/claude.ts`](../../src/hooks/claude.ts)
+- 實作：[`src/hooks/opencode.ts`](../../src/hooks/opencode.ts)、[`src/opencode/plugin.ts`](../../src/opencode/plugin.ts)、[`src/hooks/registry.ts`](../../src/hooks/registry.ts)、[`src/hooks/pre-commit.ts`](../../src/hooks/pre-commit.ts)、[`src/hooks/pre-push.ts`](../../src/hooks/pre-push.ts)、[`src/hooks/claude.ts`](../../src/hooks/claude.ts)

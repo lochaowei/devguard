@@ -58,7 +58,7 @@ export function isForeign(text: string | undefined): boolean {
 export function withGeneratedHeader(file: string, content: string): string {
   if (content.includes(GENERATED_MARK) || file.endsWith("maven.config")) return content;
   const xmlish = /\.(xml|md)$/.test(file);
-  const header = xmlish ? `<!-- ${HEADER_TEXT} -->` : `# ${HEADER_TEXT}`;
+  const header = xmlish ? `<!-- ${HEADER_TEXT} -->` : file.endsWith(".js") ? `// ${HEADER_TEXT}` : `# ${HEADER_TEXT}`;
   const lead = /^(<\?xml[^>]*\?>\r?\n|#![^\n]*\n|---\n[\s\S]*?\n---\n)/.exec(content)?.[0] ?? "";
   const rest = content.slice(lead.length);
   if (!file.endsWith(".md")) return `${lead}${header}\n${rest}`;

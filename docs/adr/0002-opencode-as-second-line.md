@@ -13,7 +13,7 @@ opencode 有兩條互不相容的產品線：1.x（npm `opencode-ai`）與 2.x�
 
 ## Consequences
 
-- SPEC §1 的防線表與 GLOSSARY「防線」改為「AI 編碼代理」；opencode 的外掛與 hook 仍在範圍外，直到另有決定。
+- SPEC §1 的防線表與 GLOSSARY「防線」改為「AI 編碼代理」；opencode 的外掛與 hook 當時仍在範圍外，後來由 [ADR 0003](0003-generated-opencode-plugin.md) 決定做（#232）。
 - 規則共用 `.claude/rules/`：opencode 不讀 `paths` frontmatter，每個 session 載入全部規則，接受這個成本。沒有 Claude Code 設定的專案，`install` 仍會產生這些規則（同一次 `install`），所以 `instructions` 不會指向空的位置。
 - `.opencode/opencode.json(c)` 會覆蓋根目錄的 `opencode.json(c)`：devguard 寫進優先順序最高的既有檔案，任何一份已有該項就不重複加入。
 - 不新增 `opencode.minVersion`，不發新的標準版本；opencode 2.x 仍在快速改版，版本檢查等外掛階段再決定。
