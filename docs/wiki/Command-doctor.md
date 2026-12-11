@@ -4,7 +4,7 @@
 
 適合在新電腦、clone 完專案、或「hook 好像沒有作用」時執行。VS Code 的 `standards: doctor` task 在開啟資料夾時執行 `doctor --quiet`；Claude Code 的 SessionStart hook 與 `/standards-doctor` skill 也是用它；opencode 的 `/standards-doctor` 指令嵌入 `doctor --format claude --exit-zero` 的結果。
 
-專案有 `opencode.json(c)` 或 `.opencode/` 時，`doctor` 也會確認本機找得到 `opencode`（npm `@opencode/cli`，Windows 同時試 `opencode.cmd`）或 `opencode-cli`（opencode 桌面版附帶的 CLI）：以 `--version` 偵測，兩者都找不到只給一筆**提示**（`environment/opencode-missing`），不影響 exit code，並說明安裝方式（`npm install -g @opencode/cli` 或安裝桌面版）。不檢查版本，也沒有「從未執行過」的檢查。
+專案有 `opencode.json(c)` 或 `.opencode/` 時，`doctor` 也會確認本機找得到 `opencode`（npm `@opencode/cli`，Windows 同時試 `opencode.cmd`）或 `opencode-cli`（opencode 桌面版附帶的 CLI）：以 `--version` 偵測，兩者都找不到只給一筆**提示**（`environment/opencode-missing`），不影響 exit code，並說明安裝方式（`npm install -g @opencode/cli` 或安裝桌面版）。不檢查版本，也沒有「從未執行過」的檢查。專案已有 devguard 的 opencode 設定、但 `.opencode/plugins/devguard.js` 不存在、過舊或被改過時，`doctor` 回報 `settings/opencode` 錯誤，修正指令是 `devguard fix`（opencode 載入外掛失敗只寫 WARN log、使用者不會被通知，所以由 `doctor` 檢查檔案）。
 
 本頁的範例都以[示範專案](CLI-Reference.md#示範專案)實際執行取得。
 

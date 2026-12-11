@@ -57,7 +57,7 @@ devguard fix --code [檔案…] [--yes] [--cwd <dir>]
 
 | 檔案類別 | 對象 | `fix` 的處理 |
 |---|---|---|
-| `generated`：CLI 全權產生 | `pmd-ruleset.xml`（與 `pmd.xml`、`config/pmd/*.xml`）、`.claude/rules/*`、`.claude/skills/standards-doctor/*`、`.opencode/commands/standards-doctor.md`、`.githooks/*`、git hook 檔 | 整份重新產生，檔頭加上 `由 CLI 產生（devguard），請勿手動修改`。檔案存在但**不是 devguard 產生的**（非空白、沒有這個檔頭）時**不寫入**，見下方說明 |
+| `generated`：CLI 全權產生 | `pmd-ruleset.xml`（與 `pmd.xml`、`config/pmd/*.xml`）、`.claude/rules/*`、`.claude/skills/standards-doctor/*`、`.opencode/commands/standards-doctor.md`、`.opencode/plugins/devguard.js`、`.githooks/*`、git hook 檔 | 整份重新產生，檔頭加上 `由 CLI 產生（devguard），請勿手動修改`。檔案存在但**不是 devguard 產生的**（非空白、沒有這個檔頭）時**不寫入**，見下方說明 |
 | `managed`：結構化的共用檔 | `pyproject.toml`、golangci 設定檔（golangci-lint 採用的 `.golangci.json` / `.toml` / `.yaml` / `.yml`，沒有時建立 `.golangci.yml`：在 `go.work` 所在目錄（模組在它的 `use` 清單中時），否則在最上層的 Go 元件目錄，多個模組共用這一份（#88））、`tsconfig.json`、`.prettierrc`、`biome.json`、`package.json`、`.gitattributes`、`.npmrc`、`.vscode/*.json`、`.claude/settings.json`、`opencode.json(c)` 的 `instructions` 等 | 只改 CLI 管理的 key，保留註解、空行、欄位順序與換行字元（原本是 CRLF 就寫 CRLF，新建的檔案用 LF）。YAML 檔中修改沒有碰到的行逐字不變，包括 `[revive]` 或 `[ revive ]` 的寫法與行尾註解前的對齊空白 |
 | `snippet`：建置檔與程式碼形式的設定 | `pom.xml`、`build.gradle(.kts)`、`eslint.config.js`、`vitest.config.ts` 等 | **不寫入**，只印出要手動套用的片段 |
 | `user`：使用者層級設定 | repo 以外的路徑，例如 `~/.m2/settings.xml` | **不寫入**，只印出修改說明 |
@@ -108,7 +108,7 @@ pmd-ruleset.xml：這份檔案不是 devguard 產生的，不會覆寫；請自�
 
 `check` 的報告會說明每筆問題屬於哪一種：`可用 fix 修正：devguard fix（…）` 表示 `fix` 會自動寫入；`（devguard fix 會印出要套用的片段，不會自動修改）` 表示屬於 `snippet` 或 `user`，或是不是 devguard 產生的 `generated` 檔案。
 
-**`.vscode/` 與 `.claude/` 的差別：** `.vscode/` 完全不存在時，`fix` 會產生整套設定，即使 `check` 沒有報告。`.claude/` 則只更新已經存在的設定，要初次建立請用 [`install`](Command-install.md)；opencode 的設定（`instructions` 項目與 `.opencode/commands/standards-doctor.md`）也一樣，只維護已經由 `install` 產生的。
+**`.vscode/` 與 `.claude/` 的差別：** `.vscode/` 完全不存在時，`fix` 會產生整套設定，即使 `check` 沒有報告。`.claude/` 則只更新已經存在的設定，要初次建立請用 [`install`](Command-install.md)；opencode 的設定（`instructions` 項目、`.opencode/commands/standards-doctor.md` 與 `.opencode/plugins/devguard.js`）也一樣，只維護已經由 `install` 產生的。
 
 ### 範例
 

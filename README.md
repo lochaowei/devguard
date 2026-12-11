@@ -334,7 +334,7 @@ devguard doctor [--quiet] [--exit-zero] [--format <格式>] [--strict] [--verbos
 devguard fix [--yes]
 devguard fix --code [檔案…] [--yes]
 devguard install [--yes]
-devguard hook git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop
+devguard hook git-pre-commit|git-pre-push|claude-session-start|claude-post-edit|claude-stop|opencode-post-edit|opencode-stop
 devguard draft
 devguard standard upgrade [目標版本] [--apply]
 devguard --version | --help

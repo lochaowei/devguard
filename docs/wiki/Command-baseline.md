@@ -88,7 +88,7 @@ key 是**檔案路徑（相對 repo 根目錄、`/` 分隔，Windows 的 `\` 會
 
 ## 檢查時的行為
 
-所有執行程式碼檢查的指令都會套用基線：`check`（含 `--staged`、指定檔案、`--full`）、`doctor`、`hook git-pre-commit`、`hook claude-post-edit`／`claude-stop`、`fix --code` 的檢查。`hook git-pre-push` 只跑測試與覆蓋率，不受影響。
+所有執行程式碼檢查的指令都會套用基線：`check`（含 `--staged`、指定檔案、`--full`）、`doctor`、`hook git-pre-commit`、`hook claude-post-edit`／`claude-stop`、`hook opencode-post-edit`／`opencode-stop`、`fix --code` 的檢查。`hook git-pre-push` 只跑測試與覆蓋率，不受影響。
 
 | 規則 | 等級 | 說明 |
 |---|---|---|

@@ -500,3 +500,83 @@ export const V1Plugin = async ({ client, $ }) => ({
   "tool.execute.after": async () => {},
 })
 ```
+
+## 11. #232 實作後的實機補測
+
+#232 實作外掛後，在 opencode 2.5.1（Windows 11，`opencode-cli run --standalone --auto`，免費模型 `deepseek-v4.1-flash-free`、`big-pickle`）補測原型沒驗證的項目。測試專案在 devguard repo 外（TypeScript 元件，`.devguard.yaml` 為 `team@1.4.0`，`bad.ts` 含 `var unused = 1;` 與少分號）；外掛是用這個分支的 `devguard install --yes` 產生的 `.opencode/plugins/devguard.js`；`devguard` 是 PATH 最前面的 shim（`devguard.cmd` 與無副檔名的 sh 版，都以 `node src/cli.ts` 執行這個分支）。
+
+### 11.1 改檔工具的名稱與 `input` 欄位
+
+用只記錄的探針外掛（`execute.after` 記工具名稱、`input`、`result` 的鍵，另外呼叫 `ctx.tool.list()`）取得：
+
+| 工具 | `input` 欄位 | `result` | 會改檔 |
+|---|---|---|---|
+| `edit` | `path`、`oldString`、`newString`（`replaceAll` 為選用） | `output` 字串、`content` 陣列、`metadata.files` | 是 |
+| `write` | `path`、`content` | `output` 字串、`content` 陣列（沒有 `metadata`） | 是 |
+| `patch` | 沒有觀察到（見下） | — | 是：registry 中 `permission: "edit"`，說明是 `*** Begin Patch` 格式，標頭有 `*** Add File:`、`*** Update File:`、`*** Move to:`、`*** Delete File:` |
+| `multiedit`、`apply_patch` | — | — | **2.5.1 沒有這兩個工具**：`ctx.tool.list()` 沒有，模型自述也沒有 |
+| `read`、`glob`、`grep`、`shell`、`question`、`skill`、`subagent`、`webfetch` 等 | 不改檔 | | 否 |
+| `execute`（code mode） | `code` | `metadata.toolCalls` | code mode 的目錄只有 automation、classify、媒體生成與 opencode 管理工具，**沒有任何檔案工具**；要求模型從 code mode 寫檔時，它回報辦不到 |
+
+- `ctx.tool.list()` 回傳每個工具的 `{ name, id, options: { permission?, codemode }, description }`。`patch` 在 registry 中，但 `deepseek-v4.1-flash-free` 與 `big-pickle` 都沒有被提供這個工具（要求它們用 `patch` 時，一個回報沒有，另一個改用 shell 的 `patch` 指令）。推測是依模型而定（GPT 類模型用 patch），**未驗證**。所以外掛對 `patch` 只依 patch 文字的標頭解析，`input` 是字串、或任何字串欄位含 patch 文字都可以；只有單元測試。
+- 路徑欄位實測都是 `path`；外掛同時接受 `filePath`、`file_path`。`path` 可能是相對路徑（`bad.ts`），外掛以 `ctx.location.directory` resolve。
+- 透過 `shell` 改檔（shell 的 `patch` 指令、`sed` 等）不會被外掛追蹤：已知限制（SPEC §7.3）。
+
+### 11.2 端對端：改出違規、收到回饋、idle 擋下、修正後停下
+
+提示：`In bad.ts, rename the function add to sum using the edit tool.`，模型 `big-pickle`。輸出節錄（`opencode run` 預設輸出）：
+
+```text
+> build · big-pickle
+← Edit bad.ts
+-export function add(a: number, b: number) {
++export function sum(a: number, b: number) {
+Renamed `add` to `sum` in `bad.ts` using the edit tool.
+
+Note: `devguard check` reported 3 errors in `bad.ts` after the edit (unrelated to the rename): `no-var` and an unused variable on line 2, and a Prettier formatting issue on line 3. ...
+> build · big-pickle                                  # idle 之後，synthetic 讓模型回來
+$ npx devguard fix --code bad.ts                       # 模型自己試，跑到 npm 上不相干的套件（失敗）
+$ node_modules/.bin/devguard fix --code bad.ts         # 失敗
+← Edit bad.ts
+-  var unused = 1;
+-  return a + b
++  return a + b;
+Fixed the reported issues in `bad.ts` (removed the unused `var` and corrected formatting/semicolon).
+```
+
+- 模型在第一次 edit 後就轉述了 devguard 的回報（錯誤數與規則名稱），代表附加到 `result.content` 的回饋進了模型。終端機的 diff 不含這段文字，與原型相同。
+- 模型說完「改名完成」準備停下時，`experimental.idle` 觸發，外掛送出 synthetic，模型回頭修正；最後 `bad.ts` 乾淨。
+- `write` 工具：提示 `Using the write tool, create new.ts with exactly this content: var a = 1;`（`deepseek-v4.1-flash-free`）。回饋附加在 `Created file successfully: new.ts` 之後，輸出中可以直接看到：
+
+  ```text
+  ← Write new.ts
+  Created file successfully: new.ts
+
+  devguard 檢查剛編輯的檔案，回報：
+  devguard：2 個錯誤、0 個偏離、0 個提示
+  - 錯誤 new.ts:1:1 Unexpected var, use let or const instead. [eslint/no-var]（修正：devguard fix --code new.ts）
+  - 錯誤 new.ts:1:5 'a' is assigned a value but never used. [eslint/@typescript-eslint/no-unused-vars]（修正：依 ESLint 訊息手動修改）
+  ```
+
+  （`write` 的結果是 `content` 陣列，附加的文字會顯示在終端機；`edit` 的結果在終端機只顯示 diff。）使用者的指示明確要求保留 `var a = 1;`，模型選擇照使用者的指示，外掛擋了第 1、2 次後放行：模型自己說「This is the final devguard pass (2 of 2)」。
+- 同樣地，`edit` 提示結尾寫了「Then stop.」時（`deepseek-v4.1-flash-free`），模型把 synthetic 視為與使用者指示衝突而不修正，外掛擋 2 次後放行：**2 次上限有效，沒有迴圈**。結論與原型第 5.4 節相同：防線的效果取決於模型，使用者的指示衝突時模型會選使用者的。
+- 記錄檔（`DEVGUARD_OPENCODE_LOG`）在這些正常的流程中沒有寫入。
+
+### 11.3 PATH 上是舊版 devguard
+
+PATH 上只有 0.3.1 的 `devguard.exe`（不認得 `opencode-*` hook）時，同樣用 `edit` 改 `other.ts`：session 照常完成，沒有任何異常輸出；記錄檔多了兩行：
+
+```text
+2026-12-11T10:46:31.578Z opencode-post-edit exited 2
+2026-12-11T10:46:33.448Z opencode-stop exited 2
+```
+
+外掛在 hook 以 0、1 以外的碼結束時略過，只在記錄檔留下線索，不影響 session。
+
+### 11.4 `spawnSync("devguard")` 與 `.cmd` shim
+
+本次的 `devguard` 在 PATH 上有兩個檔：`devguard.cmd`（`@node …\src\cli.ts %*`）與無副檔名的 sh 版。opencode（Bun）內的 `spawnSync("devguard", …)` 成功執行，沒有走 `shell: true` 退路（記錄檔沒有寫入）。單元測試用真正的 Node `spawnSync` 驗證 Windows 上 PATH 只有 `devguard.cmd` 的情形：不開 shell 時找不到（`ENOENT`），外掛以 `shell: true` 重試成功。`shell: true` 時改傳單一命令字串，避免 Node 的 `DEP0190` 警告。
+
+### 11.5 仍未驗證
+
+TUI 與桌面版、多個 session 同時存在、subagent（`background` 非空時的 idle 行為只有單元測試）、`patch` 工具的 `input` 實際形狀、外掛行程重啟後的計數、真正的 npm `.cmd` shim 在 opencode 內啟動的行為（本次的 shim 是自己建的）、2.5.1 以外的 opencode 2.x 版本。

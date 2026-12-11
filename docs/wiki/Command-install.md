@@ -118,14 +118,17 @@ hooks 目錄中已經有不是 devguard 產生的 hook 時（例如 husky v4 寫
 
 產生的 `.claude/` 檔案已經符合 Prettier 的格式（JSON 依宣告的 `format.printWidth` 決定陣列是否排成一行），用 Prettier 格式化也不會改變內容，不需要加進 `.prettierignore`。
 
-### 產生的 opencode 設定（最小版）
+### 產生的 opencode 設定
 
-只支援 opencode 2.x（`@opencode/cli`），而且只在專案已有 `opencode.json(c)`、`.opencode/opencode.json(c)` 或 `.opencode/` 目錄時才產生。沒有這些時不產生任何 opencode 檔案。本機找不到 `opencode` 或 `opencode-cli` 指令時，[`doctor`](Command-doctor.md) 只給提示。不含外掛、`devguard hook opencode-*` 與版本檢查，見 [ADR 0002](../../docs/adr/0002-opencode-as-second-line.md)。
+只支援 opencode 2.x（`@opencode/cli`），而且只在專案已有 `opencode.json(c)`、`.opencode/opencode.json(c)` 或 `.opencode/` 目錄時才產生。沒有這些時不產生任何 opencode 檔案。本機找不到 `opencode` 或 `opencode-cli` 指令時，[`doctor`](Command-doctor.md) 只給提示。不檢查版本，沒有 `opencode.minVersion`。見 [ADR 0002](../../docs/adr/0002-opencode-as-second-line.md)、[ADR 0003](../../docs/adr/0003-generated-opencode-plugin.md)。
 
 | 檔案 | 內容 |
 |---|---|
 | `opencode.json(c)` 的 `instructions` | 加入 `.claude/rules/standards-*.md`，載入上面共用的規則（opencode 沒有 `paths` 條件，每個 session 載入全部規則）。寫進優先順序最高的既有檔案：`.opencode/opencode.jsonc`、`.opencode/opencode.json`、`opencode.jsonc`、`opencode.json`（`.opencode/` 的會覆蓋根目錄的）；任何一份已有這一項就不重複加入；其他鍵與註解保持不變 |
 | `.opencode/commands/standards-doctor.md` | `/standards-doctor` 指令：嵌入 `devguard doctor --format claude --exit-zero` 的結果 |
+| `.opencode/plugins/devguard.js` | opencode 自動載入的外掛（純 JavaScript，不 import `@opencode/plugin`，不改 `opencode.json`）：模型用 `edit`／`write`／`patch` 改完檔案後，執行 [`devguard hook opencode-post-edit`](Command-hook.md#opencode-post-edit)，把 lint 與格式問題附在工具結果後給模型；模型要停下來時（`experimental.idle`），執行 [`opencode-stop`](Command-hook.md#opencode-stop)，有問題就讓模型繼續修正，每個 session 連續最多 2 次。啟動 `devguard` 只靠 PATH，找不到時靜默略過 |
+
+外掛的限制：使用者中斷（Esc／Ctrl+C）後不會被擋下；回饋只有模型看得到；`experimental.idle` 在 opencode 2.x 標為 Experimental；只追蹤 `edit`／`write`／`patch` 改的檔案，用 shell 改的不算。外掛是 devguard 產生的檔案：被改過或過舊時 `check`／`doctor` 回報，`devguard fix` 重新產生；專案的 Prettier 設定與預設不同時，把 `.opencode/plugins/devguard.js` 加進 `.prettierignore`。
 
 ---
 
