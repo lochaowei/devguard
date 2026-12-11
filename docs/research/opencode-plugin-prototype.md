@@ -206,7 +206,7 @@ ts-noimport execute.after read
 3. **迴圈防護**：每個 session 最多 2 次（可用常數），**狀態在外掛行程記憶體中**；乾淨時把計數歸零。沒有測的：外掛行程重啟後計數重置（一個 session 跨多次 `opencode` 啟動）。
 4. **hook 介面**：檔案路徑當參數；stdout 是純文字回饋（重用 `claudeFeedback`，20 項、4,000 字元上限）；exit code 0 = 沒有問題，1 = 有問題；devguard 本身要只回報被編輯檔案的 finding。
 5. **啟動方式**：`spawnSync("devguard", args, { cwd: root, encoding: "utf8", windowsHide: true, timeout })`（只靠 PATH，不要寫死路徑）。找不到時（`error.code === "ENOENT"`）要靜默略過並記一次 log，不能讓外掛丟例外；如果 PATH 上是 `.cmd` shim，需要 `shell: true` 的退路。**不要用明確 `.cmd` 路徑加不開 shell**。
-6. **synthetic 的措辭**：像工具回報，不用命令句，不要附建議執行的指令（`npm ci` 之類）。例如：「devguard 在這個 session 編輯過的檔案中發現下列問題：…」。
+6. **synthetic 的措辭**：像工具回報，不用命令句。例如：「devguard 在這個 session 編輯過的檔案中發現下列問題：…」。（原型建議不要附建議執行的指令；#232 決定保留每項的修正方式，見第 11.2 節。）
 7. **環境檢查**（`doctor`）：外掛不存在或版本過舊時提示；opencode 偵測要考慮指令名是 `opencode-cli`（桌面版）或 `opencode`（npm），`where opencode` 在桌面版找不到。
 
 **風險**
@@ -560,6 +560,7 @@ Fixed the reported issues in `bad.ts` (removed the unused `var` and corrected fo
 
   （`write` 的結果是 `content` 陣列，附加的文字會顯示在終端機；`edit` 的結果在終端機只顯示 diff。）使用者的指示明確要求保留 `var a = 1;`，模型選擇照使用者的指示，外掛擋了第 1、2 次後放行：模型自己說「This is the final devguard pass (2 of 2)」。
 - 同樣地，`edit` 提示結尾寫了「Then stop.」時（`deepseek-v4.1-flash-free`），模型把 synthetic 視為與使用者指示衝突而不修正，外掛擋 2 次後放行：**2 次上限有效，沒有迴圈**。結論與原型第 5.4 節相同：防線的效果取決於模型，使用者的指示衝突時模型會選使用者的。
+- **修正方式的取捨**：第 5.4 節的原型建議 synthetic 不要附建議執行的指令。#232 重用 `claudeFeedback`，每項都帶「（修正：…）」，例如 `devguard fix --code <檔案>`。端對端實測在含修正方式的情況下，`big-pickle` 仍照回饋修好 `bad.ts`，而且可自動修正的格式問題需要模型知道 `devguard fix --code` 才能自動修，因此決定保留（措辭仍像工具回報、不用命令句）。
 - 記錄檔（`DEVGUARD_OPENCODE_LOG`）在這些正常的流程中沒有寫入。
 
 ### 11.3 PATH 上是舊版 devguard
